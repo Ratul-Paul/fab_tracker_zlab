@@ -93,14 +93,14 @@ still over 25 MB, use **Open GDS file** (it accepts `.gds` and `.gds.gz`, with n
 ## Using it
 Every layout has three sections, shown as tabs: **Design**, **Fab** and **Results**.
 
-- **Header**: name, passive or active, status (Planned, Ready, In fab, Measuring, Done), people,
+- **Header**: name, passive or active, status (Planned, Ready, In fab, Measuring, Done, Failed), people,
   purpose, and **tags**. Tags are free text (Full laser, Passive only, Deep trench, Cleaved, No PECVD
   are suggested, and any tag you type is offered to everyone next time). On the overview page you can
   filter by one or more tags.
 - **Overview cards** show name, when it was last modified, tags and progress (people are on the layout's own page), plus a chip for each of Design, Fab and Measurement:
   a green check with the date range when finished, a solid blue chip with "since Nov 5 · day 4" while ongoing, a solid
   red chip when overdue, and a faint dashed chip when not started. Each of the three has its own row, on every card. Cards are sharp rectangles with a thin 1px border and a small gap between them. A layout's description is on its own page (search
-  still looks inside it). Cards also carry a faint tint: red when any step has an open issue, blue-grey while In fab. Done cards get a green outline only, and Measuring cards a teal-blue outline, with no tint. The dot on an ongoing section chip gently pulses (it stops for people who have reduced motion turned on in their system).
+  still looks inside it). Cards also carry a faint tint: red when any step has an open issue, blue-grey while In fab. Done cards get a green outline only, and Measuring cards a teal-blue outline, and Failed cards a red outline, with no tint. The dot on an ongoing section chip gently pulses (it stops for people who have reduced motion turned on in their system).
 - **Sort, group and collapse** (overview page): sort layouts by last updated, date created, name, Design start,
   Fab start, Fab finish or Measurement start. The arrow button reverses the order, and layouts without that date always
   go last. **Group** chooses between sections by status and one flat list. Each status section can be collapsed with

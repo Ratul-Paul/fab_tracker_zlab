@@ -2,7 +2,7 @@
 'use strict';
 
 const CFG = window.FAB_CONFIG || {};
-const BUILD = '2026-11-28-1';
+const BUILD = '2026-12-15-1';
 const LS_KEY = 'fabtracker.v1';
 const MAX_UPLOAD = 25 * 1024 * 1024;
 const SYNC_MS = 30000;
@@ -14,7 +14,7 @@ const BASE_STEPS = [
   'Deep trench etching','Dicing','Polishing'
 ];
 const BASE_TAGS = ['Full laser','Passive only','Deep trench','Cleaved','No PECVD'];
-const STATUS = [['planned','Planned'],['ready','Ready'],['infab','In fab'],['measuring','Measuring'],['done','Done']];
+const STATUS = [['planned','Planned'],['ready','Ready'],['infab','In fab'],['measuring','Measuring'],['done','Done'],['failed','Failed']];
 const KINDS = [['gds','GDS layout'],['dxf','DXF drawing'],['design','Other design file'],['sem','SEM image'],['scope','Microscope image'],['video','Video'],['other','Other']];
 const DESIGN_KINDS = ['gds','dxf','design'];
 const kindsFor = scope => KINDS.filter(([k]) => (scope === 'design') === DESIGN_KINDS.includes(k));
@@ -696,7 +696,7 @@ function lmLine(d){
 }
 function ovRow(l){
   const st = stats(l), oi = openIssues(l);
-  const tint = oi ? 'tint-issue' : l.status === 'infab' ? 'tint-fab' : l.status === 'done' ? 'tint-done' : l.status === 'measuring' ? 'tint-measure' : '';
+  const tint = (l.status === 'failed' ? 'tint-failed ' : '') + (oi ? 'tint-issue' : l.status === 'infab' ? 'tint-fab' : l.status === 'done' ? 'tint-done' : l.status === 'measuring' ? 'tint-measure' : '');
   const stLabel = (STATUS.find(x => x[0] === (l.status || 'planned')) || [])[1] || '';
   return `<div class="row ${tint}" role="link" tabindex="0" data-act="open" data-id="${l.id}">
         <div><div class="nm">${esc(l.name)}</div>${lmLine(l)}<div class="tagrow">${l.type ? `<span class="tag ${l.type}">${l.type === 'active' ? 'Active' : 'Passive'}</span>` : ''}${S.group === 'none' ? `<span class="tagc">${esc(stLabel)}</span>` : ''}${tagChips(l)}</div></div>

@@ -589,3 +589,8 @@ textarea.txt{width:100%;resize:vertical;display:block}
 
 /* ---- build 2026-11-28: sharp rectangular cards (layouts and recipes) ---- */
 .row{border-radius:0}
+
+/* build 2026-12-15: Failed status = red outline, no tint (open issues still tint) */
+.row.tint-failed{border-color:color-mix(in srgb,var(--fail) 75%,var(--line-strong))}
+.row.tint-failed:hover{border-color:var(--fail)}
+.row.tint-failed:not(.tint-issue){background:var(--raised)}
