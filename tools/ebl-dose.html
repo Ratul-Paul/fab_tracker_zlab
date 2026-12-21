@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Elionix EBL Dose / Beam Overlap Calculator</title>
+<title>Elionix EBL Dose Setting</title>
 <style>
   :root{
     --bg:#f5f6f8; --card:#fff; --ink:#1c2230; --mut:#667085; --line:#dfe3ea;
@@ -68,11 +68,34 @@
   .cmph{font-weight:700;margin:0 0 6px;font-size:14px}
   .cmph.rec{color:var(--ok)}
   footer{max-width:1280px;margin:0 auto;padding:0 22px 22px;color:var(--mut);font-size:12px}
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#11151C; --card:#1E2430; --ink:#E7EBF1; --mut:#9BA6B7; --line:#2F384A;
+      --acc:#7C9CF5; --ok:#55C99C; --okbg:#15332A; --bad:#F27F72; --badbg:#3B1E1B; --warn:#E3B341; --warnbg:#3A2F12;
+      color-scheme:dark;
+    }
+    header{background:var(--card)}
+    input,select{background:#171C25;color:var(--ink)}
+    input:focus,select:focus{outline-color:#3B4F8A}
+    button{color:#0E1320}
+    button:hover{background:#9DB5F8}
+    #another{background:transparent!important}
+    .cmpT td.recc{color:var(--ink)}
+    .status.ok{border-color:#25563F}
+    .status.bad{border-color:#6B2E29}
+    .status table{background:rgba(0,0,0,.25)}
+    .status th,.status td{border-bottom-color:rgba(255,255,255,.1)}
+    .kv{background:#171C25}
+    .kv.hl{border-color:#35477D;background:#1A2340}
+    .cmpT td.recc{background:#17302A}
+    code{background:#2A3241}
+    canvas{background:#171C25}
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>Elionix EBL &mdash; Dose Time &amp; Beam Overlap Calculator</h1>
+  <h1>Elionix EBL Dose Setting</h1>
   <p>Dose-time formula from the ELS-S50EX Dose Calculator (manual p.16). Beam diameter from the 50&nbsp;kV probe-size chart (manual p.19), digitized &mdash; approximate.</p>
 </header>
 
@@ -208,6 +231,10 @@ function beamDia(I, ap){
 
 /* ---------- formatting helpers ---------- */
 const $ = id => document.getElementById(id);
+const DARK = matchMedia("(prefers-color-scheme: dark)");
+const PAL = () => DARK.matches
+  ? {bg:"#171C25", mut:"#9BA6B7", ink:"#E7EBF1", grid:"#2A3241", grid1:"#3B4558", grid2:"#232B38", lbl:"rgba(23,28,37,0.92)", blue:"124,156,245", acc:"#7C9CF5", dk:"#A9BEFA", ok:"#55C99C", bad:"#F27F72", amber:"#E3A04B", dot:"#F59E4B", c120:"#F27F72", c60:"#7C9CF5", c30:"#55C99C"}
+  : {bg:"#fff", mut:"#667085", ink:"#1c2230", grid:"#e5e8ef", grid1:"#cfd5df", grid2:"#eef0f4", lbl:"rgba(255,255,255,0.92)", blue:"36,87,214", acc:"#2457d6", dk:"#0b3aa8", ok:"#13795b", bad:"#b42318", amber:"#b45309", dot:"#c2410c", c120:"#d92d20", c60:"#2457d6", c30:"#16a34a"};
 function fmtTime(s){
   if (!isFinite(s)) return "–";
   if (s < 1e-3) return (s*1e6).toFixed(2)+" µs";
@@ -371,10 +398,11 @@ function viewWFor(r){ return Math.max(9*r.px, 3.2*r.d, 4*r.px+r.d); }
 function spanFor(r){ return 10*Math.max(r.px,r.py); }
 
 function draw2D(r, cvId="cv2dA", legId="leg2dA", viewWo){
+  const P = PAL();
   const cv = $(cvId), ctx = cv.getContext("2d");
   const W = cv.width, H = cv.height;
   ctx.clearRect(0,0,W,H);
-  ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=P.bg; ctx.fillRect(0,0,W,H);
 
   const d=r.d, px=r.px, py=r.py;
   // choose a physical window so both pitch and beam size are visible
@@ -391,8 +419,8 @@ function draw2D(r, cvId="cv2dA", legId="leg2dA", viewWo){
   const ox = cx - ((cols-1)/2)*px*sc, oy = cy - ((rows-1)/2)*py*sc;
   const total = cols*rows;
   const alpha = total > 1500 ? 0.05 : total > 400 ? 0.08 : 0.14;
-  ctx.fillStyle = `rgba(36,87,214,${alpha})`;
-  ctx.strokeStyle = "rgba(36,87,214,0.45)";
+  ctx.fillStyle = `rgba(${P.blue},${alpha})`;
+  ctx.strokeStyle = `rgba(${P.blue},0.45)`;
   ctx.lineWidth = 1;
   for (let j=0;j<rows;j++){
     for (let i=0;i<cols;i++){
@@ -403,7 +431,7 @@ function draw2D(r, cvId="cv2dA", legId="leg2dA", viewWo){
     }
   }
   // centres (the actual step positions)
-  ctx.fillStyle = "#c2410c";
+  ctx.fillStyle = P.dot;
   const cr = Math.max(1.5, Math.min(3.5, px*sc*0.12));
   for (let j=0;j<rows;j++) for (let i=0;i<cols;i++){
     const x = ox + i*px*sc, y = oy + j*py*sc;
@@ -413,17 +441,17 @@ function draw2D(r, cvId="cv2dA", legId="leg2dA", viewWo){
   // highlight two neighbouring beams with strong outline and a pitch marker
   const i0 = Math.floor(cols/2), j0 = Math.floor(rows/2);
   const x0 = ox+i0*px*sc, y0 = oy+j0*py*sc, x1 = x0+px*sc, y1 = y0+py*sc;
-  ctx.lineWidth = 2; ctx.strokeStyle = "#0b3aa8";
+  ctx.lineWidth = 2; ctx.strokeStyle = P.dk;
   ctx.beginPath(); ctx.arc(x0,y0,rad,0,6.2832); ctx.stroke();
-  ctx.strokeStyle = "#13795b";
+  ctx.strokeStyle = P.ok;
   ctx.beginPath(); ctx.arc(x1,y0,rad,0,6.2832); ctx.stroke();
-  ctx.strokeStyle = "#b45309";
+  ctx.strokeStyle = P.amber;
   ctx.beginPath(); ctx.arc(x0,y1,rad,0,6.2832); ctx.stroke();
 
   // scale bar
   const nice = [1,2,5,10,20,50,100,200,500,1000];
   let bar = nice[0]; for (const n of nice){ if (n*sc <= W*0.25) bar = n; }
-  ctx.fillStyle = "#1c2230"; ctx.fillRect(18,H-26,bar*sc,5);
+  ctx.fillStyle = P.ink; ctx.fillRect(18,H-26,bar*sc,5);
   ctx.font = "600 15px system-ui,sans-serif"; ctx.fillText(bar+" nm", 18, H-33);
 
   document.getElementById(legId).innerHTML =
@@ -433,15 +461,16 @@ function draw2D(r, cvId="cv2dA", legId="leg2dA", viewWo){
 }
 
 function drawRough(r, rec){
+  const P = PAL();
   const cv=$("cvRough"), ctx=cv.getContext("2d"), W=cv.width, H=cv.height;
-  ctx.clearRect(0,0,W,H); ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H);
+  ctx.clearRect(0,0,W,H); ctx.fillStyle=P.bg; ctx.fillRect(0,0,W,H);
   const L=70,R=30,T=24,B=54, pw=W-L-R, ph=H-T-B;
-  const series=[{n:"Your settings", x:r, col:"#b45309"}]; if(rec) series.push({n:"Recommended", x:rec, col:"#13795b"});
+  const series=[{n:"Your settings", x:r, col:P.amber}]; if(rec) series.push({n:"Recommended", x:rec, col:P.ok});
   const bound=x=>Math.max(x.px,x.py)/Math.sqrt(12);
   let ymax=Math.max(r.rmax===Infinity?0:r.rmax, ...series.map(s=>Math.max(s.x.rough.worst, 0)))*1.25;
   if(!(ymax>0.2)) ymax=0.2;
   const X=a=>L+a/45*pw, Y=v=>T+ph-v/ymax*ph;
-  ctx.font="13px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillStyle="#667085"; ctx.strokeStyle="#e5e8ef"; ctx.lineWidth=1;
+  ctx.font="13px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillStyle=P.mut; ctx.strokeStyle=P.grid; ctx.lineWidth=1;
   for(let a=0;a<=45;a+=5){ ctx.beginPath(); ctx.moveTo(X(a),T); ctx.lineTo(X(a),T+ph); ctx.stroke(); ctx.fillText(a+"°",X(a),T+ph+18); }
   ctx.fillText("edge angle relative to the step grid (0° = along X or Y)", L+pw/2, H-10);
   ctx.textAlign="right";
@@ -450,8 +479,8 @@ function drawRough(r, rec){
   ctx.save(); ctx.translate(16,T+ph/2+50); ctx.rotate(-Math.PI/2); ctx.textAlign="left"; ctx.fillText("added roughness, rms (nm)",0,0); ctx.restore();
   // limit line
   if (isFinite(r.rmax)){
-    ctx.setLineDash([7,5]); ctx.strokeStyle="#b42318"; ctx.lineWidth=1.8; ctx.beginPath(); ctx.moveTo(L,Y(r.rmax)); ctx.lineTo(L+pw,Y(r.rmax)); ctx.stroke(); ctx.setLineDash([]);
-    ctx.textAlign="right"; ctx.fillStyle="#b42318"; ctx.font="600 13px system-ui,sans-serif"; ctx.fillText(`your limit ${r.rmax} nm`, L+pw-4, Y(r.rmax)-6);
+    ctx.setLineDash([7,5]); ctx.strokeStyle=P.bad; ctx.lineWidth=1.8; ctx.beginPath(); ctx.moveTo(L,Y(r.rmax)); ctx.lineTo(L+pw,Y(r.rmax)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.textAlign="right"; ctx.fillStyle=P.bad; ctx.font="600 13px system-ui,sans-serif"; ctx.fillText(`your limit ${r.rmax} nm`, L+pw-4, Y(r.rmax)-6);
   }
   series.forEach(se=>{
     const rr=se.x.rough;
@@ -462,15 +491,16 @@ function drawRough(r, rec){
     ctx.setLineDash([2,4]); ctx.lineWidth=1.3; ctx.beginPath(); ctx.moveTo(L,Y(bound(se.x))); ctx.lineTo(L+pw,Y(bound(se.x))); ctx.stroke(); ctx.setLineDash([]);
   });
   ctx.textAlign="left"; ctx.font="13px system-ui,sans-serif"; let ly=T+16;
-  series.forEach(se=>{ ctx.fillStyle=se.col; ctx.fillRect(L+14,ly-9,24,4); ctx.fillStyle="#1c2230"; ctx.fillText(`${se.n}: step ${fmtNum(se.x.px,3)} nm, Ø ${fmtNum(se.x.d,3)} nm, worst ${se.x.rough.skipped?"<0.01":se.x.rough.worst.toFixed(2)} nm`, L+44, ly); ly+=19; });
+  series.forEach(se=>{ ctx.fillStyle=se.col; ctx.fillRect(L+14,ly-9,24,4); ctx.fillStyle=P.ink; ctx.fillText(`${se.n}: step ${fmtNum(se.x.px,3)} nm, Ø ${fmtNum(se.x.d,3)} nm, worst ${se.x.rough.skipped?"<0.01":se.x.rough.worst.toFixed(2)} nm`, L+44, ly); ly+=19; });
   $("legRough").innerHTML = `Coloured lines = simulated roughness (rms wobble of the 50 % dose contour) added by the beam stepping; dotted horizontal lines = step/&radic;12, the upper bound for gently curved edges.
     <b>Straight edges along X or Y</b> (0°) only get the small dose-ripple wobble. <b>Gentle bends</b> (a few degrees) are worst, because the edge hops one whole step every so often and the beam cannot blur that out.
     Model: dots on the step grid inside the pattern, Gaussian beam with FWHM = probe diameter, edge = 50 % of bulk dose. Resist, development, etch and beam shot noise add their own roughness on top.`;
 }
 
 function drawProbe(r, rec){
+  const P = PAL();
   const cv=$("cvProbe"), ctx=cv.getContext("2d"), W=cv.width, H=cv.height;
-  ctx.clearRect(0,0,W,H); ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H);
+  ctx.clearRect(0,0,W,H); ctx.fillStyle=P.bg; ctx.fillRect(0,0,W,H);
   const L=70,R=24,T=20,B=52, pw=W-L-R, ph=H-T-B;
   const xlo=-12, xhi=Math.max(-7, Math.ceil(Math.log10(Math.max(r.I, rec?rec.I:0))+0.01));
   const ylo=0, yhi=Math.max(3, Math.ceil(Math.log10(Math.max(r.d, rec?rec.d:0))+0.01));   // log10 nm: 1 nm .. 1000 nm
@@ -481,25 +511,25 @@ function drawProbe(r, rec){
   for(let e=xlo;e<=xhi;e++){
     for(let m=1;m<10;m++){
       const x=X(m*Math.pow(10,e)); if(x>L+pw+1) break;
-      ctx.strokeStyle=m===1?"#cfd5df":"#eef0f4"; ctx.lineWidth=1;
+      ctx.strokeStyle=m===1?P.grid1:P.grid2; ctx.lineWidth=1;
       ctx.beginPath(); ctx.moveTo(x,T); ctx.lineTo(x,T+ph); ctx.stroke();
     }
-    ctx.fillStyle="#667085"; ctx.fillText("1e"+e, X(Math.pow(10,e)), T+ph+18);
+    ctx.fillStyle=P.mut; ctx.fillText("1e"+e, X(Math.pow(10,e)), T+ph+18);
   }
   ctx.textAlign="right";
   for(let e=ylo;e<=yhi;e++){
     for(let m=1;m<10;m++){
       const y=Y(m*Math.pow(10,e)); if(y<T-1) break;
-      ctx.strokeStyle=m===1?"#cfd5df":"#eef0f4";
+      ctx.strokeStyle=m===1?P.grid1:P.grid2;
       ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(L+pw,y); ctx.stroke();
     }
-    ctx.fillStyle="#667085"; ctx.fillText(Math.pow(10,e)+" nm", L-8, Y(Math.pow(10,e))+4);
+    ctx.fillStyle=P.mut; ctx.fillText(Math.pow(10,e)+" nm", L-8, Y(Math.pow(10,e))+4);
   }
-  ctx.textAlign="center"; ctx.fillStyle="#667085";
+  ctx.textAlign="center"; ctx.fillStyle=P.mut;
   ctx.fillText("Beam current (A)", L+pw/2, H-10);
 
   // curves
-  const cols={"120":"#d92d20","60":"#2457d6","30":"#16a34a"};
+  const cols={"120":P.c120,"60":P.c60,"30":P.c30};
   Object.keys(CURVES).forEach(k=>{
     const sel=(k===r.ap);
     ctx.strokeStyle=cols[k]; ctx.lineWidth=sel?3.2:1.6; ctx.globalAlpha=sel?1:0.45;
@@ -512,51 +542,52 @@ function drawProbe(r, rec){
   let ly=T+14;
   Object.keys(CURVES).forEach(k=>{
     ctx.fillStyle=cols[k]; ctx.fillRect(L+12,ly-8,22,4);
-    ctx.fillStyle="#1c2230"; ctx.fillText(k+" µm aperture"+(k===r.ap?" (selected)":""), L+40, ly);
+    ctx.fillStyle=P.ink; ctx.fillText(k+" µm aperture"+(k===r.ap?" (selected)":""), L+40, ly);
     ly+=18;
   });
 
   // operating point
   const px_=X(r.I), py_=Y(r.d), out=r.beam.flag!=="ok";
-  ctx.setLineDash([5,4]); ctx.strokeStyle="#b45309"; ctx.lineWidth=1.3;
+  ctx.setLineDash([5,4]); ctx.strokeStyle=P.amber; ctx.lineWidth=1.3;
   ctx.beginPath(); ctx.moveTo(px_,T+ph); ctx.lineTo(px_,py_); ctx.lineTo(L,py_); ctx.stroke(); ctx.setLineDash([]);
   ctx.beginPath(); ctx.arc(px_,py_,8,0,6.2832);
-  if(out){ ctx.fillStyle="#fff"; ctx.fill(); ctx.lineWidth=3; ctx.strokeStyle="#b42318"; ctx.stroke(); }
-  else   { ctx.fillStyle="#b45309"; ctx.fill(); ctx.lineWidth=2.5; ctx.strokeStyle="#fff"; ctx.stroke(); }
-  ctx.font="600 14px system-ui,sans-serif"; ctx.fillStyle=out?"#b42318":"#b45309";
+  if(out){ ctx.fillStyle=P.bg; ctx.fill(); ctx.lineWidth=3; ctx.strokeStyle=P.bad; ctx.stroke(); }
+  else   { ctx.fillStyle=P.amber; ctx.fill(); ctx.lineWidth=2.5; ctx.strokeStyle=P.bg; ctx.stroke(); }
+  ctx.font="600 14px system-ui,sans-serif"; ctx.fillStyle=out?P.bad:P.amber;
   const lbl=`${fmtA(r.I)}  →  Ø ${fmtNum(r.d,3)} nm`;
   const tw=ctx.measureText(lbl).width;
   let tx=px_+14, ta="left"; if(tx+tw>W-R){ tx=px_-14; ta="right"; }
   ctx.textAlign=ta;
-  ctx.fillStyle="rgba(255,255,255,0.92)"; ctx.fillRect(ta==="left"?tx-4:tx-tw-4, py_+10, tw+8, 22);
-  ctx.fillStyle=out?"#b42318":"#b45309"; ctx.fillText(lbl, tx, py_+26);
+  ctx.fillStyle=P.lbl; ctx.fillRect(ta==="left"?tx-4:tx-tw-4, py_+10, tw+8, 22);
+  ctx.fillStyle=out?P.bad:P.amber; ctx.fillText(lbl, tx, py_+26);
 
   if (rec){
     const rx=X(rec.I), ry=Y(rec.d);
-    ctx.setLineDash([5,4]); ctx.strokeStyle="#13795b"; ctx.lineWidth=1.3;
+    ctx.setLineDash([5,4]); ctx.strokeStyle=P.ok; ctx.lineWidth=1.3;
     ctx.beginPath(); ctx.moveTo(rx,T+ph); ctx.lineTo(rx,ry); ctx.lineTo(L,ry); ctx.stroke(); ctx.setLineDash([]);
-    ctx.beginPath(); ctx.arc(rx,ry,8,0,6.2832); ctx.fillStyle="#13795b"; ctx.fill(); ctx.lineWidth=2.5; ctx.strokeStyle="#fff"; ctx.stroke();
+    ctx.beginPath(); ctx.arc(rx,ry,8,0,6.2832); ctx.fillStyle=P.ok; ctx.fill(); ctx.lineWidth=2.5; ctx.strokeStyle=P.bg; ctx.stroke();
     ctx.font="600 14px system-ui,sans-serif";
     const l2=`Recommended: ${fmtA(rec.I)} → Ø ${fmtNum(rec.d,3)} nm`, w2=ctx.measureText(l2).width;
     let tx2=rx-14, ta2="right"; if(tx2-w2<L+4){ tx2=rx+14; ta2="left"; }
-    ctx.textAlign=ta2; ctx.fillStyle="rgba(255,255,255,0.92)"; ctx.fillRect(ta2==="left"?tx2-4:tx2-w2-4, ry-34, w2+8, 22);
-    ctx.fillStyle="#13795b"; ctx.fillText(l2, tx2, ry-18);
+    ctx.textAlign=ta2; ctx.fillStyle=P.lbl; ctx.fillRect(ta2==="left"?tx2-4:tx2-w2-4, ry-34, w2+8, 22);
+    ctx.fillStyle=P.ok; ctx.fillText(l2, tx2, ry-18);
   }
   $("legProbe").innerHTML = out
-    ? `<b style="color:#b42318">Operating point is outside the plotted ${r.ap} µm curve</b> (${fmtA(r.beam.range[0])} – ${fmtA(r.beam.range[1])}); hollow marker = extrapolated/held value.`
+    ? `<b style="color:${P.bad}">Operating point is outside the plotted ${r.ap} µm curve</b> (${fmtA(r.beam.range[0])} – ${fmtA(r.beam.range[1])}); hollow marker = extrapolated/held value.`
     : `Orange marker = your operating point on the ${r.ap} µm curve (green = recommended): ${fmtA(r.I)} → beam diameter ≈ ${fmtNum(r.d,3)} nm. Compare against the manual's graph (printed page 19) to confirm.`;
 }
 
 function draw1D(r, cvId="cv1dA", legId="leg1dA", spano){
+  const P = PAL();
   const cv = $(cvId), ctx = cv.getContext("2d");
   const W = cv.width, H = cv.height;
-  ctx.clearRect(0,0,W,H); ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H);
+  ctx.clearRect(0,0,W,H); ctx.fillStyle=P.bg; ctx.fillRect(0,0,W,H);
 
   const L=60, R=20, T=20, B=42;
   const pw = W-L-R, ph = H-T-B;
   const nShow = 10;                         // periods shown
-  const series = [{p:r.px, col:"#2457d6", name:"X"}];
-  if (Math.abs(r.px-r.py) > 1e-9) series.push({p:r.py, col:"#b45309", name:"Y"});
+  const series = [{p:r.px, col:P.acc, name:"X"}];
+  if (Math.abs(r.px-r.py) > 1e-9) series.push({p:r.py, col:P.amber, name:"Y"});
 
   // x range in units of "pitch X"; use common nm axis based on the larger pitch
   const span = spano || nShow*Math.max(r.px,r.py);
@@ -569,17 +600,17 @@ function draw1D(r, cvId="cv1dA", legId="leg1dA", spano){
   const ys = v => T + ph - v/ymax*ph;
 
   // grid
-  ctx.strokeStyle="#e5e8ef"; ctx.lineWidth=1; ctx.fillStyle="#667085"; ctx.font="13px system-ui,sans-serif";
+  ctx.strokeStyle=P.grid; ctx.lineWidth=1; ctx.fillStyle=P.mut; ctx.font="13px system-ui,sans-serif";
   for (let v=0; v<=ymax; v+=0.25){ ctx.beginPath(); ctx.moveTo(L,ys(v)); ctx.lineTo(W-R,ys(v)); ctx.stroke(); if (Math.abs(v*4-Math.round(v*4))<1e-9 && Math.round(v*4)%2===0) ctx.fillText(v.toFixed(1), 18, ys(v)+4); }
   // target line
-  ctx.strokeStyle="#13795b"; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.moveTo(L,ys(1)); ctx.lineTo(W-R,ys(1)); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle="#13795b"; ctx.fillText("target = 1.0", W-R-95, ys(1)-6);
+  ctx.strokeStyle=P.ok; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.moveTo(L,ys(1)); ctx.lineTo(W-R,ys(1)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle=P.ok; ctx.fillText("target = 1.0", W-R-95, ys(1)-6);
 
   profs.forEach(s=>{
     const pr = s.pr;
     // individual dots (X only, faint)
     if (s.name==="X"){
-      ctx.strokeStyle="rgba(36,87,214,0.25)"; ctx.lineWidth=1;
+      ctx.strokeStyle=`rgba(${P.blue},0.25)`; ctx.lineWidth=1;
       for (let i=-Math.ceil(nShow/2)-1;i<=Math.ceil(nShow/2)+1;i++){
         ctx.beginPath();
         for (let k=0;k<=160;k++){
@@ -601,7 +632,7 @@ function draw1D(r, cvId="cv1dA", legId="leg1dA", spano){
   });
 
   // axes labels
-  ctx.fillStyle="#667085"; ctx.font="13px system-ui,sans-serif";
+  ctx.fillStyle=P.mut; ctx.font="13px system-ui,sans-serif";
   ctx.fillText("position (nm)", W/2-35, H-8);
   for (let k=-5;k<=5;k+=1){
     const x = k*span/10; ctx.fillText(Math.round(x), xs(x)-8, H-24);
@@ -817,8 +848,8 @@ function renderRec(r, rec, info){
 }
 
 function blankCanvas(id,msg){
-  const cv=$(id), ctx=cv.getContext("2d"); ctx.clearRect(0,0,cv.width,cv.height); ctx.fillStyle="#fff"; ctx.fillRect(0,0,cv.width,cv.height);
-  ctx.fillStyle="#667085"; ctx.font="16px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillText(msg,cv.width/2,cv.height/2);
+  const cv=$(id), ctx=cv.getContext("2d"); ctx.clearRect(0,0,cv.width,cv.height); const P=PAL(); ctx.fillStyle=P.bg; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.fillStyle=P.mut; ctx.font="16px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillText(msg,cv.width/2,cv.height/2);
 }
 
 let altIdx = 0;
@@ -902,6 +933,7 @@ function run(keepIdx){
   drawRough(r, rec);
 }
 
+DARK.addEventListener && DARK.addEventListener('change', () => run(true));
 let lastCurU = parseFloat($("curU").value);
 $("curU").addEventListener("change", () => {
   const nu = parseFloat($("curU").value), v = parseFloat($("cur").value);

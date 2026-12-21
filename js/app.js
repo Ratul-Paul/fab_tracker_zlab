@@ -2,7 +2,7 @@
 'use strict';
 
 const CFG = window.FAB_CONFIG || {};
-const BUILD = '2026-12-21-1';
+const BUILD = '2026-12-21-3';
 const LS_KEY = 'fabtracker.v1';
 const MAX_UPLOAD = 25 * 1024 * 1024;
 const SYNC_MS = 30000;
@@ -61,7 +61,7 @@ const isTools = () => /^#tools?(-|$)/.test(location.hash);
 const routeT = () => { const m = location.hash.match(/^#tool-([a-z0-9-]+)$/); return m ? TOOLS.find(t => t.id === m[1]) || null : null; };
 /* Tools: small self-contained modules, each one a page in tools/. Add a module by dropping its HTML file in tools/ and listing it here. */
 const TOOLS = [
-  {id:'ebl-dose', name:'EBL dose setting', file:'tools/ebl-dose.html', group:'Fab',
+  {id:'ebl-dose', name:'Elionix EBL Dose Setting', file:'tools/ebl-dose.html', group:'Fab',
    desc:'Elionix EBL dose time, beam overlap and step-size calculator, with recommended settings, edge roughness and probe-size plots.'}
 ];
 const RECIPE_STATUS = [['active','Active'],['draft','Draft'],['retired','Retired']];
