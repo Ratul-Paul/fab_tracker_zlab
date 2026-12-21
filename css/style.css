@@ -594,3 +594,12 @@ textarea.txt{width:100%;resize:vertical;display:block}
 .row.tint-failed{border-color:color-mix(in srgb,var(--fail) 75%,var(--line-strong))}
 .row.tint-failed:hover{border-color:var(--fail)}
 .row.tint-failed:not(.tint-issue){background:var(--raised)}
+
+/* build 2026-12-21: Tools section */
+.toolhead{margin:8px 0 14px}.toolhead h2{margin:0 0 4px;font-size:20px}
+.toolgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px}
+.toolcard{display:flex;flex-direction:column;gap:6px;padding:14px;background:var(--raised);border:1px solid var(--line);border-radius:0;color:inherit;text-decoration:none}
+.toolcard:hover{border-color:var(--accent,var(--line-strong));background:var(--surface)}
+.toolcard strong{font-size:16px}.toolcard span{font-size:13px;color:var(--muted,inherit);opacity:.8}
+.toolbar{display:flex;align-items:center;gap:12px;margin:8px 0 10px;flex-wrap:wrap}.toolbar h2{margin:0;font-size:18px;flex:1}
+.toolframe{width:100%;min-height:600px;border:1px solid var(--line);border-radius:0;background:#fff;display:block}

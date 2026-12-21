@@ -90,6 +90,12 @@ with the type set to **GDS layout**:
 The **View layout** button unpacks `.zip` and `.gz` files in the browser automatically. If a compressed file is
 still over 25 MB, use **Open GDS file** (it accepts `.gds` and `.gds.gz`, with no size limit).
 
+## Tools
+The **Tools** tab (next to Layouts and Recipes) holds small standalone modules. The first is **EBL dose setting**
+(the Elionix dose time, beam overlap and step-size calculator). Each module is one HTML file in `tools/`, listed in the
+`TOOLS` array near the top of `js/app.js`. To add one, put its file in `tools/` and add a line to `TOOLS`
+(`id`, `name`, `file`, `group`, `desc`). Tools run entirely in the browser and don't touch the tracker data.
+
 ## Using it
 Every layout has three sections, shown as tabs: **Design**, **Fab** and **Results**.
 

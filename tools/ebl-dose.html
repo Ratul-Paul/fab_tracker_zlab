@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elionix EBL Dose / Beam Overlap Calculator</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#1c2230; --mut:#667085; --line:#dfe3ea;
+    --acc:#2457d6; --ok:#13795b; --okbg:#e6f5ef; --bad:#b42318; --badbg:#fdecea; --warn:#9a6700; --warnbg:#fff4d6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:14px 22px;background:#fff;border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:18px}
+  header p{margin:2px 0 0;color:var(--mut);font-size:12.5px}
+  .wrap{display:grid;grid-template-columns:340px 1fr;gap:16px;padding:16px 22px;max-width:1280px;margin:0 auto}
+  @media(max-width:900px){.wrap{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .card h2{margin:0 0 10px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+  .row{display:grid;grid-template-columns:1fr 112px 44px;align-items:center;gap:8px;margin:6px 0}
+  .row label{font-size:13px}
+  .row .u{color:var(--mut);font-size:12px}
+  input,select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff;color:var(--ink)}
+  input:focus,select:focus{outline:2px solid #bcd0ff;border-color:var(--acc)}
+  .sub{font-size:12px;color:var(--mut);margin:-2px 0 6px}
+  button{width:100%;margin-top:12px;padding:11px;border:0;border-radius:8px;background:var(--acc);color:#fff;font:600 15px inherit;cursor:pointer}
+  button:hover{background:#1c47b3}
+  .status{border-radius:10px;padding:12px 16px;font-weight:600;margin-bottom:12px}
+  .status.ok{background:var(--okbg);color:var(--ok);border:1px solid #b6e3d2}
+  .status.bad{background:var(--badbg);color:var(--bad);border:1px solid #f4c3bd}
+  .status small{display:block;font-weight:400;margin-top:8px;color:inherit;font-size:15px;line-height:1.5}
+  .status table{border-collapse:collapse;margin:8px 0 2px;font-weight:500;font-size:15px;background:rgba(255,255,255,.55);border-radius:6px;overflow:hidden}
+  .status th,.status td{padding:6px 16px;text-align:left;border-bottom:1px solid rgba(0,0,0,.08)}
+  .status th{font-weight:650;font-size:13px;text-transform:uppercase;letter-spacing:.03em}
+  .status tr:last-child td{border-bottom:0}
+  .status td.num{font-variant-numeric:tabular-nums;font-weight:700}
+  .status td.badc{color:var(--bad);font-weight:800}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+  .kv{background:#fafbfc;border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+  .kv .k{font-size:11.5px;color:var(--mut)}
+  .kv .v{font-size:17px;font-weight:650;font-variant-numeric:tabular-nums}
+  .kv .n{font-size:11.5px;color:var(--mut)}
+  .kv.hl{border-color:#b8c9f5;background:#f3f7ff}
+  .kv.badv .v{color:var(--bad)}
+  .warns{margin:10px 0 0;padding:0;list-style:none}
+  .warns li{background:var(--warnbg);color:var(--warn);border-radius:6px;padding:6px 10px;margin:5px 0;font-size:12.5px}
+  canvas{width:100%;display:block;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .legend{font-size:12px;color:var(--mut);margin-top:6px}
+  .two{display:grid;grid-template-columns:1fr;gap:12px}
+  .stack > * + *{margin-top:12px}
+  code{background:#eef1f6;padding:1px 5px;border-radius:4px;font-size:12px}
+  .rec-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+  .rec-top label{font-weight:600}
+  .rec-top select{width:auto;min-width:170px}
+  #apply,#another{width:auto;margin:0;padding:9px 16px;font-size:14px}
+  table.cmpT{border-collapse:collapse;width:100%;margin-top:8px;font-size:14px}
+  .cmpT th,.cmpT td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line)}
+  .cmpT th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+  .cmpT td.recc{background:#f1faf5}
+  .cmpT td.num{font-variant-numeric:tabular-nums}
+  .cmpT .chg{font-weight:700}
+  .g{color:var(--ok);font-weight:700}.b{color:var(--bad);font-weight:700}.a{color:var(--warn);font-weight:700}
+  .why{margin:10px 0 0;padding-left:20px;font-size:14px;line-height:1.55}
+  .why li{margin:3px 0}
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:900px){.cmp{grid-template-columns:1fr}}
+  .cmph{font-weight:700;margin:0 0 6px;font-size:14px}
+  .cmph.rec{color:var(--ok)}
+  footer{max-width:1280px;margin:0 auto;padding:0 22px 22px;color:var(--mut);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Elionix EBL &mdash; Dose Time &amp; Beam Overlap Calculator</h1>
+  <p>Dose-time formula from the ELS-S50EX Dose Calculator (manual p.16). Beam diameter from the 50&nbsp;kV probe-size chart (manual p.19), digitized &mdash; approximate.</p>
+</header>
+
+<div class="wrap">
+  <!-- INPUTS -->
+  <div class="card">
+    <h2>Inputs</h2>
+
+    <div class="row"><label for="dots">Dot number (per side)</label><input id="dots" type="number" step="any" value="1000000"><span class="u">dots</span></div>
+    <div class="row"><label for="field">Field size</label><input id="field" type="number" step="any" value="500"><span class="u">&micro;m</span></div>
+    <div class="row"><label for="pf">Feed pitch (X)</label><input id="pf" type="number" step="1" min="1" value="6"><span class="u">dots</span><span class="u" id="pfnm" style="margin-left:8px;font-weight:600"></span></div>
+    <div class="row"><label for="ps">Scan pitch (Y)</label><input id="ps" type="number" step="1" min="1" value="6"><span class="u">dots</span><span class="u" id="psnm" style="margin-left:8px;font-weight:600"></span></div>
+    <div class="sub" id="pitchNm"></div>
+
+    <div class="row"><label for="dose">Area dose required</label><input id="dose" type="number" step="any" value="3400"><span class="u">&micro;C/cm&sup2;</span></div>
+    <div class="row"><label for="fLo">Lowest dose factor</label><input id="fLo" type="number" step="any" value="1"><span class="u">&times;</span></div>
+    <div class="row"><label for="fHi">Highest dose factor</label><input id="fHi" type="number" step="any" value="1"><span class="u">&times;</span></div>
+    <div class="row"><label for="cur">Beam current</label><input id="cur" type="number" step="any" value="5"><select id="curU" style="padding:6px 2px"><option value="1e-9" selected>nA</option><option value="1e-12">pA</option></select></div>
+    <div class="row"><label for="rough">Max added edge roughness (rms)</label><input id="rough" type="number" step="any" value="0.75"><span class="u">nm</span></div>
+    <div class="sub">Smoothness target. The recommender only picks steps that keep the added roughness below this.</div>
+    <div class="row"><label for="mtk">Safety margin on min dose time</label><input id="mtk" type="number" step="any" min="1" value="1.5"><span class="u">&times;</span></div>
+    <div class="sub">The shortest dwell should be at least this many times the minimum dose time (very short pulses are distorted by the blanker's rise/fall time). Recommendations go below it only as a last resort.</div>
+    <div class="row"><label for="tol">Current tolerance (Faraday cup)</label><input id="tol" type="number" step="any" value="1"><span class="u">&plusmn;%</span></div>
+    <div class="sub">How close you can tune/measure the current to a target. Limits are checked at the worst case.</div>
+    <div class="row"><label for="avail">Available beam currents (optional)</label><input id="avail" type="text" placeholder="e.g. 0.1, 1, 5, 20" style="grid-column:span 2"></div>
+    <div class="sub">Comma-separated, in nA. If filled, recommendations use only these currents. Leave blank if you can tune freely.</div>
+    <div class="row"><label for="ap">Objective aperture</label>
+      <select id="ap" style="grid-column:span 2">
+        <option value="120">120 &micro;m (high current)</option>
+        <option value="60" selected>60 &micro;m</option>
+        <option value="30">30 &micro;m (smallest probe limit)</option>
+      </select></div>
+
+    <h2 style="margin-top:14px">Hardware limits</h2>
+    <div class="row"><label for="tmin">Min dose time (blanker)</label><input id="tmin" type="number" step="any" value="0.01"><span class="u">&micro;s</span></div>
+    <div class="row"><label for="res">Dose-time resolution</label><input id="res" type="number" step="any" value="0.0001"><span class="u">&micro;s</span></div>
+    <div class="row"><label for="tmax">Max dose time (optional)</label><input id="tmax" type="number" step="any" placeholder="none"><span class="u">&micro;s</span></div>
+
+    <h2 style="margin-top:14px">Write size (optional)</h2>
+    <div class="row"><label for="frac">Exposed fraction of field</label><input id="frac" type="number" step="any" value="100"><span class="u">%</span></div>
+    <div class="row"><label for="tchg">Max write-time change</label><input id="tchg" type="number" step="any" value="50"><span class="u">&plusmn;%</span></div>
+    <div class="sub">Recommendations keep the write time within this change of your settings (shorter or longer).</div>
+    <div class="row"><label for="nf">Number of fields</label><input id="nf" type="number" step="1" value="1"><span class="u"></span></div>
+
+    <button id="go">Execute</button>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="stack">
+    <div id="status" class="status ok">Press Execute</div>
+
+    <div class="card">
+      <h2>Results</h2>
+      <div class="grid" id="kvs"></div>
+      <ul class="warns" id="warns"></ul>
+    </div>
+
+    <div class="card" id="recCard">
+      <h2>Recommended settings</h2>
+      <div class="rec-top">
+        <label for="mode">Priority</label>
+        <select id="mode">
+          <option value="bal" selected>Balanced</option>
+          <option value="fast">Fastest write</option>
+          <option value="res">Smallest beam</option>
+        </select>
+        <button id="apply">Apply recommended settings</button>
+        <button id="another" style="background:#fff;color:var(--acc);border:1px solid var(--acc)">Try another suggestion</button>
+      </div>
+      <div class="legend" id="modeDesc"></div>
+      <div id="altInfo" style="margin:8px 0 2px;font-size:14px;font-weight:600"></div>
+      <div id="recTable"></div>
+      <ul class="why" id="recWhy"></ul>
+    </div>
+
+    <div class="card">
+      <h2>Compare &mdash; beam overlap (same scale)</h2>
+      <div class="cmp">
+        <div><div class="cmph">Your settings</div><canvas id="cv2dA" width="700" height="400"></canvas><div class="legend" id="leg2dA"></div></div>
+        <div><div class="cmph rec">Recommended</div><canvas id="cv2dB" width="700" height="400"></canvas><div class="legend" id="leg2dB"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Added edge roughness vs edge angle</h2>
+      <canvas id="cvRough" width="1100" height="380"></canvas>
+      <div class="legend" id="legRough"></div>
+    </div>
+
+    <div class="card">
+      <h2>Probe size vs beam current (50 kV, digitized from manual p.19)</h2>
+      <canvas id="cvProbe" width="1100" height="420"></canvas>
+      <div class="legend" id="legProbe"></div>
+    </div>
+
+    <div class="card">
+      <h2>Compare &mdash; accumulated dose profile (Gaussian beam, FWHM = beam diameter)</h2>
+      <div class="cmp">
+        <div><div class="cmph">Your settings</div><canvas id="cv1dA" width="700" height="300"></canvas><div class="legend" id="leg1dA"></div></div>
+        <div><div class="cmph rec">Recommended</div><canvas id="cv1dB" width="700" height="300"></canvas><div class="legend" id="leg1dB"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Dose time = Dose &times; (feed pitch &times; scan pitch) / Beam current. Pitch = (Field size / Dot number) &times; pitch dots.
+  Check: 350 &micro;C/cm&sup2;, 2.5 nm pitch, 1 nA &rarr; 0.02187 &micro;s/dot (matches the manual's example).
+  Beam diameters are read off the manual's graph for 50&nbsp;kV; treat as roughly &plusmn;10&ndash;15&nbsp;%. Re-measure on your own tool if edge placement matters.
+</footer>
+
+<script>
+/* ---------- Digitized probe diameter curves (manual p.19, 50 kV) : [current A, diameter nm] ---------- */
+const CURVES = {
+  "120": [[1.1e-11,2.05],[1e-10,2.1],[3e-10,2.25],[1e-9,2.8],[2e-9,3.4],[3e-9,3.9],[4e-9,4.4],[5e-9,5.4],[6e-9,6.0],[8e-9,8.2],[1e-8,9.8],[1.5e-8,16.6],[2e-8,26.4],[3e-8,50],[5e-8,122],[7.15e-8,215]],
+  "60":  [[2.8e-12,3.1],[1e-10,3.15],[3e-10,3.35],[1e-9,4.0],[2e-9,4.85],[3e-9,5.5],[4e-9,6.1],[5e-9,6.95],[6e-9,8.1],[7e-9,9.6],[1e-8,14.7],[1.5e-8,24],[1.8e-8,30]],
+  "30":  [[1e-12,6.2],[1e-10,5.9],[3e-10,6.0],[1e-9,6.9],[2e-9,8.0],[3.5e-9,9.1],[4.6e-9,10.1]]
+};
+
+function beamDia(I, ap){
+  const pts = CURVES[ap], lx = Math.log10(I);
+  const first = pts[0], last = pts[pts.length-1];
+  if (I <= first[0]) return {d:first[1], flag:"below", range:[first[0], last[0]]};
+  let i = 1;
+  if (I >= last[0]){ i = pts.length-1; }
+  else { while (pts[i][0] < I) i++; }
+  const a = pts[i-1], b = pts[i];
+  const x0 = Math.log10(a[0]), x1 = Math.log10(b[0]);
+  const y0 = Math.log10(a[1]), y1 = Math.log10(b[1]);
+  const y = y0 + (y1-y0)*(lx-x0)/(x1-x0);
+  return {d:Math.pow(10,y), flag: I > last[0] ? "above" : "ok", range:[first[0], last[0]]};
+}
+
+/* ---------- formatting helpers ---------- */
+const $ = id => document.getElementById(id);
+function fmtTime(s){
+  if (!isFinite(s)) return "–";
+  if (s < 1e-3) return (s*1e6).toFixed(2)+" µs";
+  if (s < 1)    return (s*1e3).toFixed(2)+" ms";
+  if (s < 60)   return s.toFixed(2)+" s";
+  if (s < 3600) return Math.floor(s/60)+" min "+Math.round(s%60)+" s";
+  const h = Math.floor(s/3600), m = Math.round((s%3600)/60);
+  return h+" h "+m+" min";
+}
+function fmtClk(us, tmin, res){ const q = Math.max(1, Math.round(us/res))*res; return `${fmtDwell(q)} (${(q/tmin).toFixed(1)}× min)`; }
+function fmtDwell(us){
+  return Number(us.toPrecision(4))+" µs";
+}
+function fmtNum(x, dp=3){ return Number(x).toPrecision(dp); }
+function fmtA4(a){ return a < 1e-9 ? Number((a*1e12).toPrecision(4))+" pA" : Number((a*1e9).toPrecision(4))+" nA"; }
+function fmtA(a){ return a < 1e-9 ? Number((a*1e12).toPrecision(3))+" pA" : Number((a*1e9).toPrecision(3))+" nA"; }
+
+/* ---------- edge roughness model ----------
+   Simulates the dose from the real dot grid (Gaussian beam, FWHM = probe diameter) around a straight edge
+   at a given angle to the step grid. The "edge" is the 50 % dose contour; roughness = rms wobble of that
+   contour about its mean, i.e. the roughness ADDED by stepping the beam (resist, etch and shot noise are not included). */
+const ROUGH_ANGLES = [0,2,5,10,20,30,45];
+function edgeRough(px,py,d){
+  const sg = d/2.3548, pm = Math.max(px,py), pn = Math.min(px,py);
+  const K = Math.ceil(3.6*sg/pn)+1;
+  const out = {angles:ROUGH_ANGLES, rms:ROUGH_ANGLES.map(()=>0), worst:0, axis:0, skipped:false};
+  if (K > 14){ out.skipped = true; return out; }        // beam >> step: stair-casing is fully blurred out
+  const dBulk = 2*Math.PI*sg*sg/(px*py), half = 0.5*dBulk, inv2 = 1/(2*sg*sg);
+  ROUGH_ANGLES.forEach((th,ai)=>{
+    const t = th*Math.PI/180, ux=Math.cos(t), uy=Math.sin(t), nx=-uy, ny=ux;
+    const L = th===0 ? 40*pm : Math.min(90*pm, 3*pm/Math.tan(t));
+    const M = Math.min(270, Math.ceil(L/(pm/3)));
+    let best = 0;
+    for (const off of [0.13,0.57]){
+      const c0 = off*py, dev=[];
+      for (let m=0;m<M;m++){
+        const s_=L*m/M, x0=s_*ux, y0=c0+s_*uy;
+        const f = tt => {
+          const X=x0+tt*nx, Y=y0+tt*ny, i0=Math.round(X/px), j0=Math.round(Y/py);
+          let sum=0;
+          for (let i=i0-K;i<=i0+K;i++){ const xi=i*px;
+            for (let j=j0-K;j<=j0+K;j++){ const yj=j*py;
+              if (nx*xi+ny*(yj-c0) > 1e-12) continue;            // dot is outside the pattern
+              const dx=xi-X, dy=yj-Y; sum += Math.exp(-(dx*dx+dy*dy)*inv2); } }
+          return sum; };
+        let lo=-4*sg-pm, hi=4*sg+pm;
+        if (f(lo) < half || f(hi) > half) continue;
+        for (let k=0;k<14;k++){ const mid=(lo+hi)/2; if (f(mid)>half) lo=mid; else hi=mid; }
+        dev.push((lo+hi)/2);
+      }
+      if (dev.length<5) continue;
+      const mean = dev.reduce((a,b)=>a+b,0)/dev.length;
+      const rms = Math.sqrt(dev.reduce((a,b)=>a+(b-mean)*(b-mean),0)/dev.length);
+      best = Math.max(best, rms);
+    }
+    out.rms[ai] = best;
+  });
+  out.axis = out.rms[0];
+  out.worst = Math.max(...out.rms);
+  return out;
+}
+function fmtRough(v){ return (v<0.01 ? "<0.01" : v.toFixed(2))+" nm"; }
+
+/* ---------- main calculation ---------- */
+function calculate(o={}){
+  const N   = parseFloat($("dots").value);
+  const F   = parseFloat($("field").value);       // um
+  let pf  = Math.max(1, Math.round(parseFloat($("pf").value)));   // whole dots only
+  let ps  = Math.max(1, Math.round(parseFloat($("ps").value)));
+  { const dn = F/N*1000, f = v => (v*dn).toFixed(2).replace(/\.?0+$/,"") + " nm";
+    $("pf").value = pf; $("ps").value = ps;
+    $("pfnm").textContent = "= " + f(pf); $("psnm").textContent = "= " + f(ps); }
+  const D   = parseFloat($("dose").value);        // uC/cm2
+  let I   = parseFloat($("cur").value)*parseFloat($("curU").value);    // A
+  let ap  = $("ap").value;
+  if (o.pf !== undefined) pf = o.pf;
+  if (o.ps !== undefined) ps = o.ps;
+  if (o.I  !== undefined) I  = o.I;
+  if (o.ap !== undefined) ap = o.ap;
+  const tmin= parseFloat($("tmin").value);        // us
+  const tmaxRaw = $("tmax").value.trim();
+  const tmax= tmaxRaw === "" ? Infinity : parseFloat(tmaxRaw);
+  const frac= Math.max(0, parseFloat($("frac").value))/100;
+  const nf  = Math.max(1, parseFloat($("nf").value)||1);
+
+  const fLo = parseFloat($("fLo").value), fHi = parseFloat($("fHi").value);
+  const vals = [N,F,pf,ps,D,I,tmin,fLo,fHi];
+  if (vals.some(v => !isFinite(v) || v <= 0)) return null;
+  if (fHi < fLo) return {error:"Highest dose factor must be ≥ lowest dose factor."};
+
+  const unit = F*1000/N;           // nm per dot (min address unit)
+  const px = unit*pf, py = unit*ps;// nm
+  const areaCm2 = (px*1e-7)*(py*1e-7);              // cm2 per dot (1 nm = 1e-7 cm)
+  const q = D*1e-6*areaCm2;                         // C per dot
+  const t = q/I;                                    // s (ideal dose time)
+  const tus = t*1e6;
+
+  // quantise to hardware clock (assumed = min dose time)
+  const resRaw = parseFloat($("res").value), res = (isFinite(resRaw) && resRaw>0) ? resRaw : tmin;   // dose time can be set in steps of this size
+  const clocks = tus/res;
+  const nClk = Math.max(1, Math.round(clocks));
+  const tq_us = nClk*res;
+  const Dact = I*(tq_us*1e-6)/areaCm2*1e6;          // uC/cm2
+  const err = (Dact/D-1)*100;
+
+  // dose factor scales the dwell of a shape:  dwell = factor x base dose time
+  const dwLo = tus*fLo, dwHi = tus*fHi;             // us
+  const tol = Math.min(0.9, Math.max(0, (parseFloat($("tol").value)||0)/100));
+  const dwLoW = dwLo/(1+tol), dwHiW = dwHi/(1-tol);   // worst cases: current high -> shorter dwell, current low -> longer dwell
+  const worstMinOK = dwLoW >= tmin*(1-1e-9), worstMaxOK = dwHiW <= tmax*(1+1e-9);
+  const nClkLo = Math.max(1, Math.round(dwLo/res));
+  const nClkHi = Math.max(1, Math.round(dwHi/res));
+  const errLo = (nClkLo*res/dwLo-1)*100;           // dose error at the coarsest (lowest-factor) shapes
+
+  const withinMin = dwLo >= tmin*(1-1e-9);          // lowest factor x dwell must not be below the minimum
+  const withinMax = dwHi <= tmax*(1+1e-9);
+  const within = withinMin && withinMax;
+
+  const Imax = q*fLo/(tmin*1e-6);                   // A  (fLo x dwell == tmin)
+  const Imin = isFinite(tmax) ? q*fHi/(tmax*1e-6) : 0;
+
+  const beam = beamDia(I, ap);
+  const d = beam.d;
+  const pmax = Math.max(px,py), pmin = Math.min(px,py);
+
+  const nx = F*1000/px, ny = F*1000/py;             // dots per side across field
+  const dotsFull = nx*ny;
+  const dotsExp = dotsFull*frac;
+  const tField = dotsExp*(within ? tq_us : tus)*1e-6;
+  const tTotal = tField*nf;
+
+  const rmaxRaw = parseFloat($("rough").value), rmax = (isFinite(rmaxRaw) && rmaxRaw>0) ? rmaxRaw : Infinity;
+  const rough = edgeRough(px,py,d);
+  const rippleX = profile(px,d).ripple, rippleY = profile(py,d).ripple;
+  const intX = Math.abs(nx-Math.round(nx)) < 1e-6, intY = Math.abs(ny-Math.round(ny)) < 1e-6;
+  const tchgRaw = parseFloat($("tchg").value), tchg = (isFinite(tchgRaw) && tchgRaw>=0) ? tchgRaw/100 : Infinity;
+  const mtkRaw = parseFloat($("mtk").value), minTicks = (isFinite(mtkRaw) && mtkRaw>=1) ? mtkRaw : 1.5;
+  return {res,minTicks,tchg,rough,rmax,tol,dwLoW,dwHiW,worstMinOK,worstMaxOK,rippleX,rippleY,intX,intY,fLo,fHi,dwLo,dwHi,nClkLo,nClkHi,errLo,N,F,pf,ps,D,I,ap,tmin,tmax,frac,nf,unit,px,py,areaCm2,t,tus,clocks,nClk,tq_us,Dact,err,
+          within,withinMin,withinMax,Imax,Imin,beam,d,pmax,pmin,nx,ny,dotsFull,dotsExp,tField,tTotal};
+}
+
+/* ---------- gaussian line profile ---------- */
+function profile(p, fwhm, nDots=61){
+  const sigma = fwhm/2.3548;
+  const half = (nDots-1)/2;
+  const f = x => {
+    let s = 0;
+    // only sum nearby dots (±6σ is plenty)
+    const i0 = Math.max(-half, Math.floor((x-6*sigma)/p)), i1 = Math.min(half, Math.ceil((x+6*sigma)/p));
+    for (let i=i0;i<=i1;i++){ const u=(x-i*p)/sigma; s += Math.exp(-0.5*u*u); }
+    return s;
+  };
+  // ripple over one central period (dense sampling)
+  let mn=Infinity, mx=-Infinity, sum=0, n=400;
+  for (let k=0;k<n;k++){ const v=f(-p/2 + p*k/n); mn=Math.min(mn,v); mx=Math.max(mx,v); sum+=v; }
+  return {f, sigma, ripple:(mx-mn)/(mx+mn)*100, mean:sum/n, min:mn, max:mx};
+}
+
+/* ---------- drawing ---------- */
+function viewWFor(r){ return Math.max(9*r.px, 3.2*r.d, 4*r.px+r.d); }
+function spanFor(r){ return 10*Math.max(r.px,r.py); }
+
+function draw2D(r, cvId="cv2dA", legId="leg2dA", viewWo){
+  const cv = $(cvId), ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H);
+
+  const d=r.d, px=r.px, py=r.py;
+  // choose a physical window so both pitch and beam size are visible
+  const viewW = viewWo || viewWFor(r);
+  const sc = W/viewW;                    // px per nm
+  const viewH = H/sc;
+  const cx = W/2, cy = H/2;
+
+  const cols = Math.min(400, Math.ceil(viewW/px)+2);
+  const rows = Math.min(400, Math.ceil(viewH/py)+2);
+  const rad = d/2*sc;
+
+  // beam footprints (translucent: overlap accumulates visibly)
+  const ox = cx - ((cols-1)/2)*px*sc, oy = cy - ((rows-1)/2)*py*sc;
+  const total = cols*rows;
+  const alpha = total > 1500 ? 0.05 : total > 400 ? 0.08 : 0.14;
+  ctx.fillStyle = `rgba(36,87,214,${alpha})`;
+  ctx.strokeStyle = "rgba(36,87,214,0.45)";
+  ctx.lineWidth = 1;
+  for (let j=0;j<rows;j++){
+    for (let i=0;i<cols;i++){
+      const x = ox + i*px*sc, y = oy + j*py*sc;
+      if (x<-rad||x>W+rad||y<-rad||y>H+rad) continue;
+      ctx.beginPath(); ctx.arc(x,y,rad,0,6.2832); ctx.fill();
+      if (total <= 700){ ctx.stroke(); }
+    }
+  }
+  // centres (the actual step positions)
+  ctx.fillStyle = "#c2410c";
+  const cr = Math.max(1.5, Math.min(3.5, px*sc*0.12));
+  for (let j=0;j<rows;j++) for (let i=0;i<cols;i++){
+    const x = ox + i*px*sc, y = oy + j*py*sc;
+    if (x<0||x>W||y<0||y>H) continue;
+    ctx.beginPath(); ctx.arc(x,y,cr,0,6.2832); ctx.fill();
+  }
+  // highlight two neighbouring beams with strong outline and a pitch marker
+  const i0 = Math.floor(cols/2), j0 = Math.floor(rows/2);
+  const x0 = ox+i0*px*sc, y0 = oy+j0*py*sc, x1 = x0+px*sc, y1 = y0+py*sc;
+  ctx.lineWidth = 2; ctx.strokeStyle = "#0b3aa8";
+  ctx.beginPath(); ctx.arc(x0,y0,rad,0,6.2832); ctx.stroke();
+  ctx.strokeStyle = "#13795b";
+  ctx.beginPath(); ctx.arc(x1,y0,rad,0,6.2832); ctx.stroke();
+  ctx.strokeStyle = "#b45309";
+  ctx.beginPath(); ctx.arc(x0,y1,rad,0,6.2832); ctx.stroke();
+
+  // scale bar
+  const nice = [1,2,5,10,20,50,100,200,500,1000];
+  let bar = nice[0]; for (const n of nice){ if (n*sc <= W*0.25) bar = n; }
+  ctx.fillStyle = "#1c2230"; ctx.fillRect(18,H-26,bar*sc,5);
+  ctx.font = "600 15px system-ui,sans-serif"; ctx.fillText(bar+" nm", 18, H-33);
+
+  document.getElementById(legId).innerHTML =
+    `Blue discs = beam footprint (&oslash; ${fmtNum(d,3)} nm, ${r.ap} &micro;m aperture) at every step; orange dots = step positions; `+
+    `pitch X = ${fmtNum(px,3)} nm (green neighbour), pitch Y = ${fmtNum(py,3)} nm (brown neighbour). `+
+    `Darker blue = more overlapping beams. Overlap ratio &oslash;/pitch = ${fmtNum(d/r.pmax,3)}.`;
+}
+
+function drawRough(r, rec){
+  const cv=$("cvRough"), ctx=cv.getContext("2d"), W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H); ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H);
+  const L=70,R=30,T=24,B=54, pw=W-L-R, ph=H-T-B;
+  const series=[{n:"Your settings", x:r, col:"#b45309"}]; if(rec) series.push({n:"Recommended", x:rec, col:"#13795b"});
+  const bound=x=>Math.max(x.px,x.py)/Math.sqrt(12);
+  let ymax=Math.max(r.rmax===Infinity?0:r.rmax, ...series.map(s=>Math.max(s.x.rough.worst, 0)))*1.25;
+  if(!(ymax>0.2)) ymax=0.2;
+  const X=a=>L+a/45*pw, Y=v=>T+ph-v/ymax*ph;
+  ctx.font="13px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillStyle="#667085"; ctx.strokeStyle="#e5e8ef"; ctx.lineWidth=1;
+  for(let a=0;a<=45;a+=5){ ctx.beginPath(); ctx.moveTo(X(a),T); ctx.lineTo(X(a),T+ph); ctx.stroke(); ctx.fillText(a+"°",X(a),T+ph+18); }
+  ctx.fillText("edge angle relative to the step grid (0° = along X or Y)", L+pw/2, H-10);
+  ctx.textAlign="right";
+  const stp = ymax>3?1:ymax>1.2?0.5:ymax>0.6?0.25:0.1;
+  for(let v=0; v<=ymax+1e-9; v+=stp){ ctx.beginPath(); ctx.moveTo(L,Y(v)); ctx.lineTo(L+pw,Y(v)); ctx.stroke(); ctx.fillText(v.toFixed(stp<0.25?2:1), L-8, Y(v)+4); }
+  ctx.save(); ctx.translate(16,T+ph/2+50); ctx.rotate(-Math.PI/2); ctx.textAlign="left"; ctx.fillText("added roughness, rms (nm)",0,0); ctx.restore();
+  // limit line
+  if (isFinite(r.rmax)){
+    ctx.setLineDash([7,5]); ctx.strokeStyle="#b42318"; ctx.lineWidth=1.8; ctx.beginPath(); ctx.moveTo(L,Y(r.rmax)); ctx.lineTo(L+pw,Y(r.rmax)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.textAlign="right"; ctx.fillStyle="#b42318"; ctx.font="600 13px system-ui,sans-serif"; ctx.fillText(`your limit ${r.rmax} nm`, L+pw-4, Y(r.rmax)-6);
+  }
+  series.forEach(se=>{
+    const rr=se.x.rough;
+    ctx.strokeStyle=se.col; ctx.lineWidth=2.8; ctx.beginPath();
+    rr.angles.forEach((a,i)=>{ const x=X(a), y=Y(rr.rms[i]); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke();
+    ctx.fillStyle=se.col; rr.angles.forEach((a,i)=>{ ctx.beginPath(); ctx.arc(X(a),Y(rr.rms[i]),4.5,0,6.2832); ctx.fill(); });
+    // analytic worst-case (staircase of near-axis gentle edges) as a thin dotted guide
+    ctx.setLineDash([2,4]); ctx.lineWidth=1.3; ctx.beginPath(); ctx.moveTo(L,Y(bound(se.x))); ctx.lineTo(L+pw,Y(bound(se.x))); ctx.stroke(); ctx.setLineDash([]);
+  });
+  ctx.textAlign="left"; ctx.font="13px system-ui,sans-serif"; let ly=T+16;
+  series.forEach(se=>{ ctx.fillStyle=se.col; ctx.fillRect(L+14,ly-9,24,4); ctx.fillStyle="#1c2230"; ctx.fillText(`${se.n}: step ${fmtNum(se.x.px,3)} nm, Ø ${fmtNum(se.x.d,3)} nm, worst ${se.x.rough.skipped?"<0.01":se.x.rough.worst.toFixed(2)} nm`, L+44, ly); ly+=19; });
+  $("legRough").innerHTML = `Coloured lines = simulated roughness (rms wobble of the 50 % dose contour) added by the beam stepping; dotted horizontal lines = step/&radic;12, the upper bound for gently curved edges.
+    <b>Straight edges along X or Y</b> (0°) only get the small dose-ripple wobble. <b>Gentle bends</b> (a few degrees) are worst, because the edge hops one whole step every so often and the beam cannot blur that out.
+    Model: dots on the step grid inside the pattern, Gaussian beam with FWHM = probe diameter, edge = 50 % of bulk dose. Resist, development, etch and beam shot noise add their own roughness on top.`;
+}
+
+function drawProbe(r, rec){
+  const cv=$("cvProbe"), ctx=cv.getContext("2d"), W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H); ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H);
+  const L=70,R=24,T=20,B=52, pw=W-L-R, ph=H-T-B;
+  const xlo=-12, xhi=Math.max(-7, Math.ceil(Math.log10(Math.max(r.I, rec?rec.I:0))+0.01));
+  const ylo=0, yhi=Math.max(3, Math.ceil(Math.log10(Math.max(r.d, rec?rec.d:0))+0.01));   // log10 nm: 1 nm .. 1000 nm
+  const X=I=>L+(Math.log10(I)-xlo)/(xhi-xlo)*pw;
+  const Y=d=>T+ph-(Math.log10(d)-ylo)/(yhi-ylo)*ph;
+  // grid + labels
+  ctx.font="13px system-ui,sans-serif"; ctx.textAlign="center";
+  for(let e=xlo;e<=xhi;e++){
+    for(let m=1;m<10;m++){
+      const x=X(m*Math.pow(10,e)); if(x>L+pw+1) break;
+      ctx.strokeStyle=m===1?"#cfd5df":"#eef0f4"; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(x,T); ctx.lineTo(x,T+ph); ctx.stroke();
+    }
+    ctx.fillStyle="#667085"; ctx.fillText("1e"+e, X(Math.pow(10,e)), T+ph+18);
+  }
+  ctx.textAlign="right";
+  for(let e=ylo;e<=yhi;e++){
+    for(let m=1;m<10;m++){
+      const y=Y(m*Math.pow(10,e)); if(y<T-1) break;
+      ctx.strokeStyle=m===1?"#cfd5df":"#eef0f4";
+      ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(L+pw,y); ctx.stroke();
+    }
+    ctx.fillStyle="#667085"; ctx.fillText(Math.pow(10,e)+" nm", L-8, Y(Math.pow(10,e))+4);
+  }
+  ctx.textAlign="center"; ctx.fillStyle="#667085";
+  ctx.fillText("Beam current (A)", L+pw/2, H-10);
+
+  // curves
+  const cols={"120":"#d92d20","60":"#2457d6","30":"#16a34a"};
+  Object.keys(CURVES).forEach(k=>{
+    const sel=(k===r.ap);
+    ctx.strokeStyle=cols[k]; ctx.lineWidth=sel?3.2:1.6; ctx.globalAlpha=sel?1:0.45;
+    ctx.beginPath();
+    CURVES[k].forEach((pt,i)=>{ const x=X(pt[0]), y=Y(pt[1]); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+    ctx.stroke(); ctx.globalAlpha=1;
+  });
+  // legend
+  ctx.textAlign="left"; ctx.font="13px system-ui,sans-serif";
+  let ly=T+14;
+  Object.keys(CURVES).forEach(k=>{
+    ctx.fillStyle=cols[k]; ctx.fillRect(L+12,ly-8,22,4);
+    ctx.fillStyle="#1c2230"; ctx.fillText(k+" µm aperture"+(k===r.ap?" (selected)":""), L+40, ly);
+    ly+=18;
+  });
+
+  // operating point
+  const px_=X(r.I), py_=Y(r.d), out=r.beam.flag!=="ok";
+  ctx.setLineDash([5,4]); ctx.strokeStyle="#b45309"; ctx.lineWidth=1.3;
+  ctx.beginPath(); ctx.moveTo(px_,T+ph); ctx.lineTo(px_,py_); ctx.lineTo(L,py_); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.arc(px_,py_,8,0,6.2832);
+  if(out){ ctx.fillStyle="#fff"; ctx.fill(); ctx.lineWidth=3; ctx.strokeStyle="#b42318"; ctx.stroke(); }
+  else   { ctx.fillStyle="#b45309"; ctx.fill(); ctx.lineWidth=2.5; ctx.strokeStyle="#fff"; ctx.stroke(); }
+  ctx.font="600 14px system-ui,sans-serif"; ctx.fillStyle=out?"#b42318":"#b45309";
+  const lbl=`${fmtA(r.I)}  →  Ø ${fmtNum(r.d,3)} nm`;
+  const tw=ctx.measureText(lbl).width;
+  let tx=px_+14, ta="left"; if(tx+tw>W-R){ tx=px_-14; ta="right"; }
+  ctx.textAlign=ta;
+  ctx.fillStyle="rgba(255,255,255,0.92)"; ctx.fillRect(ta==="left"?tx-4:tx-tw-4, py_+10, tw+8, 22);
+  ctx.fillStyle=out?"#b42318":"#b45309"; ctx.fillText(lbl, tx, py_+26);
+
+  if (rec){
+    const rx=X(rec.I), ry=Y(rec.d);
+    ctx.setLineDash([5,4]); ctx.strokeStyle="#13795b"; ctx.lineWidth=1.3;
+    ctx.beginPath(); ctx.moveTo(rx,T+ph); ctx.lineTo(rx,ry); ctx.lineTo(L,ry); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(rx,ry,8,0,6.2832); ctx.fillStyle="#13795b"; ctx.fill(); ctx.lineWidth=2.5; ctx.strokeStyle="#fff"; ctx.stroke();
+    ctx.font="600 14px system-ui,sans-serif";
+    const l2=`Recommended: ${fmtA(rec.I)} → Ø ${fmtNum(rec.d,3)} nm`, w2=ctx.measureText(l2).width;
+    let tx2=rx-14, ta2="right"; if(tx2-w2<L+4){ tx2=rx+14; ta2="left"; }
+    ctx.textAlign=ta2; ctx.fillStyle="rgba(255,255,255,0.92)"; ctx.fillRect(ta2==="left"?tx2-4:tx2-w2-4, ry-34, w2+8, 22);
+    ctx.fillStyle="#13795b"; ctx.fillText(l2, tx2, ry-18);
+  }
+  $("legProbe").innerHTML = out
+    ? `<b style="color:#b42318">Operating point is outside the plotted ${r.ap} µm curve</b> (${fmtA(r.beam.range[0])} – ${fmtA(r.beam.range[1])}); hollow marker = extrapolated/held value.`
+    : `Orange marker = your operating point on the ${r.ap} µm curve (green = recommended): ${fmtA(r.I)} → beam diameter ≈ ${fmtNum(r.d,3)} nm. Compare against the manual's graph (printed page 19) to confirm.`;
+}
+
+function draw1D(r, cvId="cv1dA", legId="leg1dA", spano){
+  const cv = $(cvId), ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0,0,W,H); ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H);
+
+  const L=60, R=20, T=20, B=42;
+  const pw = W-L-R, ph = H-T-B;
+  const nShow = 10;                         // periods shown
+  const series = [{p:r.px, col:"#2457d6", name:"X"}];
+  if (Math.abs(r.px-r.py) > 1e-9) series.push({p:r.py, col:"#b45309", name:"Y"});
+
+  // x range in units of "pitch X"; use common nm axis based on the larger pitch
+  const span = spano || nShow*Math.max(r.px,r.py);
+  const profs = series.map(s => ({...s, pr: profile(s.p, r.d)}));
+  let ymax = 0;
+  profs.forEach(s=>{ s.norm = s.pr.mean; ymax = Math.max(ymax, s.pr.max/s.pr.mean); });
+  // single-dot contribution (normalised the same way)
+  ymax = Math.max(1.4, ymax*1.12);
+  const xs = x => L + (x + span/2)/span*pw;
+  const ys = v => T + ph - v/ymax*ph;
+
+  // grid
+  ctx.strokeStyle="#e5e8ef"; ctx.lineWidth=1; ctx.fillStyle="#667085"; ctx.font="13px system-ui,sans-serif";
+  for (let v=0; v<=ymax; v+=0.25){ ctx.beginPath(); ctx.moveTo(L,ys(v)); ctx.lineTo(W-R,ys(v)); ctx.stroke(); if (Math.abs(v*4-Math.round(v*4))<1e-9 && Math.round(v*4)%2===0) ctx.fillText(v.toFixed(1), 18, ys(v)+4); }
+  // target line
+  ctx.strokeStyle="#13795b"; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.moveTo(L,ys(1)); ctx.lineTo(W-R,ys(1)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle="#13795b"; ctx.fillText("target = 1.0", W-R-95, ys(1)-6);
+
+  profs.forEach(s=>{
+    const pr = s.pr;
+    // individual dots (X only, faint)
+    if (s.name==="X"){
+      ctx.strokeStyle="rgba(36,87,214,0.25)"; ctx.lineWidth=1;
+      for (let i=-Math.ceil(nShow/2)-1;i<=Math.ceil(nShow/2)+1;i++){
+        ctx.beginPath();
+        for (let k=0;k<=160;k++){
+          const x = -span/2 + span*k/160;
+          const u=(x-i*s.p)/pr.sigma, v=Math.exp(-0.5*u*u)/s.norm;
+          const X = xs(x), Y = ys(v);
+          k?ctx.lineTo(X,Y):ctx.moveTo(X,Y);
+        }
+        ctx.stroke();
+      }
+    }
+    ctx.strokeStyle=s.col; ctx.lineWidth=2.4; ctx.beginPath();
+    for (let k=0;k<=600;k++){
+      const x = -span/2 + span*k/600;
+      const v = pr.f(x)/s.norm;
+      k?ctx.lineTo(xs(x),ys(v)):ctx.moveTo(xs(x),ys(v));
+    }
+    ctx.stroke();
+  });
+
+  // axes labels
+  ctx.fillStyle="#667085"; ctx.font="13px system-ui,sans-serif";
+  ctx.fillText("position (nm)", W/2-35, H-8);
+  for (let k=-5;k<=5;k+=1){
+    const x = k*span/10; ctx.fillText(Math.round(x), xs(x)-8, H-24);
+  }
+  ctx.save(); ctx.translate(14,H/2+30); ctx.rotate(-Math.PI/2); ctx.fillText("relative dose", 0, 0); ctx.restore();
+
+  const txt = profs.map(s => `<b style="color:${s.col}">${s.name}</b>: ripple ${s.pr.ripple<0.05?"&lt;0.05":s.pr.ripple.toFixed(2)} % (peak-to-peak/mean)`).join(" &nbsp;|&nbsp; ");
+  document.getElementById(legId).innerHTML = txt +
+    ` &nbsp;|&nbsp; thin lines = individual dots, thick = accumulated dose. Uniform exposure needs the ripple small (rule of thumb: &oslash;/pitch &gt;&asymp; 1.5&ndash;2).`;
+}
+
+/* ---------- UI update ---------- */
+function kv(k,v,n,cls=""){
+  return `<div class="kv ${cls}"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n||"&nbsp;"}</div></div>`;
+}
+
+/* ---------- recommendation engine ---------- */
+const MODES = {
+  bal:  {g:2,        desc:"Balanced: highest beam current whose probe stays within 2× the smallest possible probe (good write speed, still sharp)."},
+  fast: {g:Infinity, desc:"Fastest write: highest beam current the selected aperture can deliver (shortest write, largest beam)."},
+  res:  {g:1.15,     desc:"Smallest beam: probe within 15 % of the smallest possible (sharpest edges, longest write)."}
+};
+
+function rippleApprox(p,d){ const s=d/2.3548/p; return 200*Math.exp(-2*Math.PI*Math.PI*s*s); }
+
+function recommend(b, mode){
+  const g = MODES[mode].g;
+  const pts = CURVES[b.ap], Ilo = pts[0][0], Ihi = pts[pts.length-1][0];
+  let grid = [];
+  const list = ($("avail").value||"").split(/[,;\s]+/).map(parseFloat).filter(v=>isFinite(v)&&v>0).map(v=>v*1e-9);
+  const usingList = list.length > 0;
+  if (usingList){
+    grid = list.filter(I => I>=Ilo*0.999 && I<=Ihi*1.001);       // only currents the selected aperture can deliver
+    if (!grid.length) return {none:true, listProblem:true};
+  } else {
+    for (let e=Math.floor(Math.log10(Ilo))-1; e<=Math.ceil(Math.log10(Ihi)); e++)   // currents you can dial in: 2 significant figures
+      for (let m=10; m<100; m++){ const I=m*Math.pow(10,e-1); if (I>=Ilo*0.999 && I<=Ihi*1.001) grid.push(I); }
+  }
+  const dminC = Math.min(...grid.map(I => beamDia(I,b.ap).d));   // smallest beam among the currents on offer
+  function buildCand(gv){
+    const out = [];
+    for (const I of grid){
+      const d = beamDia(I, b.ap).d;
+      if (d > gv*dminC*1.0001) continue;
+      for (let pf=1; pf<=100; pf++){
+        const p = b.unit*pf, q = b.D*1e-6*(p*1e-7)*(p*1e-7);
+        const dwLo = q/I*1e6*b.fLo/(1+b.tol), dwHi = q/I*1e6*b.fHi/(1-b.tol);   // worst cases over the current tolerance
+        if (dwHi > b.tmax*(1+1e-9) || dwLo < b.tmin*(1-1e-9)) continue;
+        out.push({I,pf,p,d,q,rough:p/Math.sqrt(12),ticks:dwLo/b.tmin,ratio:d/p,rip:rippleApprox(p,d),
+                   integer:Math.abs(b.N/pf-Math.round(b.N/pf))<1e-6});
+      }
+    }
+    return out;
+  }
+  let cand = buildCand(g);
+
+  // write time is proportional to 1/current, so "within ±x % of your write time" is a window on the current
+  const x = b.tchg;
+  const Iw_lo = isFinite(x) ? b.I/(1+x) : 0, Iw_hi = (isFinite(x) && x<1) ? b.I/(1-x) : Infinity;
+  const inWin = I => I >= Iw_lo*(1-1e-9) && I <= Iw_hi*(1+1e-9);
+
+  const STAGES = [
+    {integer:true,  rip:1, note:null},
+    {integer:false, rip:1, note:"No step divides the field evenly under your other limits, so the last step in each row/column is partial."},
+    {integer:false, rip:3, note:"Dose ripple is 1–3 %: the beam is a bit small for the step the dwell limit forces."},
+    {integer:false, rip:6, note:"Dose ripple is up to 6 %: the dwell limit forces a step that is large for this beam."}
+  ];
+  const FLOOR = Math.max(1, Math.min(5, b.minTicks));
+  const TICKLEVELS = Array.from(new Set([5,4,3,2,1.5,1,FLOOR])).sort((a,b2)=>b2-a);   // margins over the minimum dose time
+
+  function select(useRough, useTime, minTicks, nStages, ascending){
+    const levels = ascending ? TICKLEVELS.slice().reverse() : TICKLEVELS;
+    for (const T of levels){
+      if (T < minTicks) continue;
+      for (let si=0; si<nStages; si++){
+        const st = STAGES[si];
+        const ok = cand.filter(c => c.ticks*(1+b.tol)>=T-1e-9 && (!st.integer || c.integer) && c.rip<=st.rip &&
+                                    (!useRough || c.rough<=b.rmax*(1+1e-9)) && (!useTime || inWin(c.I)));
+        if (!ok.length) continue;
+        let c;
+        if (useRough){
+          const Ibest = Math.max(...ok.map(c=>c.I));
+          const at = ok.filter(c => c.I >= Ibest*0.9999);
+          at.sort((a,b2)=> Math.abs(Math.log(a.ratio/2)) - Math.abs(Math.log(b2.ratio/2)));
+          c = at[0];
+        } else {                                         // roughness limit given up: take the smoothest step available
+          const pmin = Math.min(...ok.map(c=>c.p));
+          const at = ok.filter(c=>c.p<=pmin*1.0001);
+          const Ib = Math.max(...at.map(c=>c.I));
+          c = at.find(c=>c.I>=Ib*0.9999);
+        }
+        const Irec = c.I;
+        return {c, st, Irec};
+      }
+    }
+    return null;
+  }
+  const fin = (r, notes) => ({pf:r.c.pf, I:r.Irec, note:notes.filter(Boolean).join(" "), usingList});
+  const tw = `±${(x*100).toFixed(0)} %`;
+  const options = [];
+  let r, main = null;
+  // 1. everything respected (the chosen priority decides which of the feasible settings comes first)
+  if ((r = select(true,true,FLOOR,2))) main = fin(r,[]);
+  else {
+    if (isFinite(g)){
+      cand = buildCand(Infinity);
+      if ((r = select(true,true,FLOOR,2))) main = fin(r,[`The "${$("mode").selectedOptions[0].text}" priority had to give way: no smaller beam fits your write-time limit (${tw}), so the beam is larger than that priority normally allows.`]);
+    }
+    if (!main && FLOOR > 2 && (r = select(true,true,2,2))) main = fin(r,[`Only ${(r.c.q*b.fLo/(r.Irec*b.tmin*1e-6)).toFixed(1)}× the minimum dose time fits inside your write-time limit (${tw}) with the roughness limit.`]);
+  }
+  if (main) options.push(main);
+
+  // 2. ranked alternatives: every step size gets its best current; options are ranked by how far they exceed your limits
+  const all = buildCand(Infinity);
+  const dminAll = Math.min(...grid.map(I => beamDia(I,b.ap).d));
+  const viol = c => {
+    const rt = b.I/c.I;                                                 // write time vs yours
+    const vt = !isFinite(x) ? 0 : rt>1+x ? (rt-(1+x))/(1+x) : (rt<1-x ? ((1-x)-rt)/(1-x) : 0);
+    const vr = isFinite(b.rmax) ? Math.max(0, c.rough/b.rmax-1) : 0;
+    const vm = Math.max(0, (b.minTicks - c.ticks*(1+b.tol))/b.minTicks);
+    const s_ = 2*vt + 2*vr + vm + (c.integer?0:0.05) + Math.max(0,c.rip-1)*0.02;
+    return {s:s_, vt, vr, vm};
+  };
+  const sec = c => mode==="fast" ? -Math.log(c.I) : mode==="res" ? c.d : (c.d>2*dminAll?100:0) - Math.log(c.I);
+  const bestPer = new Map();
+  for (const c of all){
+    const v = viol(c), cur = bestPer.get(c.pf);
+    if (!cur || v.s < cur.v.s-1e-9 || (Math.abs(v.s-cur.v.s)<=1e-9 && sec(c)<sec(cur.c))) bestPer.set(c.pf,{c,v});
+  }
+  const ranked = Array.from(bestPer.values()).sort((a,b2)=> (a.v.s-b2.v.s) || (sec(a.c)-sec(b2.c)));
+  for (const e of ranked){
+    if (options.length >= 6) break;
+    if (options.some(o=>o.pf===e.c.pf)) continue;
+    options.push({pf:e.c.pf, I:e.c.I, note:"", usingList});
+  }
+  if (!options.length) return {none:true};
+  return {none:false, options, mainFeasible:!!main};
+}
+
+function renderRec(r, rec, info){
+  const mode = $("mode").value;
+  $("modeDesc").textContent = MODES[mode].desc;
+  window._rec = info.none ? null : info;
+  if (info.none && info.listProblem){
+    $("recTable").innerHTML = `<div class="status bad" style="margin-top:8px">None of your listed currents is within the ${r.ap} µm aperture's range (${fmtA(CURVES[r.ap][0][0])} – ${fmtA(CURVES[r.ap].slice(-1)[0][0])}). Change the aperture or the list.</div>`;
+    $("recWhy").innerHTML = ""; return;
+  }
+  if (info.none){
+    $("recTable").innerHTML = `<div class="status bad" style="margin-top:8px">No setting found that keeps every dwell within limits with the ${r.ap} µm aperture.</div>`;
+    $("recWhy").innerHTML = `<li>Try: raise the lowest dose factor, raise the dose, switch aperture, lower the minimum-dwell requirement, or remove the maximum dwell.</li>`;
+    return;
+  }
+  {
+    const chg = rec.tTotal/r.tTotal-1, okT = !isFinite(r.tchg) || Math.abs(chg) <= r.tchg+0.03;
+    const okR = rec.rough.worst <= r.rmax, okM = rec.dwLo/rec.tmin >= rec.minTicks-0.02;
+    const f = (ok,txt)=> `<span class="${ok?"g":"b"}">${ok?"&#10003;":"&#10007;"} ${txt}</span>`;
+    $("altInfo").innerHTML = `Suggestion ${info.k} of ${info.n}${info.k===1&&info.mainFeasible?" (meets all your limits)":""} &nbsp;&middot;&nbsp; ${f(okR,"roughness "+fmtRough(rec.rough.worst))} &nbsp; ${f(okT,"write time "+(chg>=0?"+":"")+(chg*100).toFixed(0)+" %")} &nbsp; ${f(okM,"dwell margin "+(rec.dwLo/rec.tmin).toFixed(1)+"×")}`;
+    $("another").disabled = info.n < 2;
+  }
+  const tick = st => st==="good" ? '<span class="g">&#10003;</span>' : st==="bad" ? '<span class="b">&#10007;</span>' : st==="warn" ? '<span class="a">!</span>' : "";
+  const rows = [
+    ["Step (X / Y)",           x=>({t:`${x.pf} / ${x.ps} dots`})],
+    ["Step size",              x=>({t:`${fmtNum(x.px,3)} / ${fmtNum(x.py,3)} nm`})],
+    ["Beam current",           x=>({t:fmtA4(x.I)})],
+    ["Beam diameter",          x=>({t:`${fmtNum(x.d,3)} nm`})],
+    ["Overlap Ø / step",       x=>({t:fmtNum(x.d/x.pmax,3), s:x.d>=x.pmax?"good":"bad"})],
+    ["Added roughness, straight edge", x=>({t:x.rough.skipped?"<0.01 nm":fmtRough(x.rough.axis), s:x.rough.axis<=x.rmax?"good":"bad"})],
+    ["Added roughness, worst angle",   x=>({t:x.rough.skipped?"<0.01 nm":fmtRough(x.rough.worst), s:x.rough.worst<=x.rmax?"good":"bad"})],
+    ["Dose ripple (X)",        x=>({t:(x.rippleX<0.05?"<0.05":x.rippleX.toFixed(2))+" %", s:x.rippleX<=1?"good":x.rippleX<=3?"warn":"bad"})],
+    ["Shortest dwell",         x=>({t:fmtClk(x.dwLo,x.tmin,x.res), s:(!x.withinMin||!x.worstMinOK)?"bad":(x.dwLo/x.tmin>=x.minTicks-0.02?"good":"warn")})],
+    ["Longest dwell",          x=>({t:fmtClk(x.dwHi,x.tmin,x.res), s:isFinite(x.tmax)?((x.withinMax&&x.worstMaxOK)?"good":"bad"):""})],
+    ["Dose error (rounding)",  x=>({t:`${x.errLo>=0?"+":""}${x.errLo.toFixed(1)} %`, s:Math.abs(x.errLo)<=5?"good":"warn"})],
+    ["Field ÷ step",           x=>({t:`${x.nx.toLocaleString(undefined,{maximumFractionDigits:2})} dots`, s:x.intX?"good":"warn"})],
+    ["Write time",             x=>({t:fmtTime(x.tTotal)})]
+  ];
+  let html = `<table class="cmpT"><tr><th>Setting</th><th>Your settings</th><th>Recommended</th></tr>`;
+  let nA=0,nB=0,tot=0;
+  rows.forEach(([name,f])=>{
+    const a=f(r), b=f(rec);
+    if (a.s){ tot++; if(a.s==="good") nA++; if(b.s==="good") nB++; }
+    const chg = a.t!==b.t ? " chg" : "";
+    html += `<tr><td>${name}</td><td class="num">${a.t} ${tick(a.s)}</td><td class="num recc${chg}">${b.t} ${tick(b.s)}</td></tr>`;
+  });
+  {
+    const chg = rec.tTotal/r.tTotal-1, okT = !isFinite(r.tchg) || Math.abs(chg) <= r.tchg+0.03;
+    tot++; nA++; if (okT) nB++;
+    html += `<tr><td>Write-time change vs yours</td><td class="num">&mdash;</td><td class="num recc${Math.abs(chg)>0.005?" chg":""}">${chg>=0?"+":""}${(chg*100).toFixed(0)} % ${tick(okT?"good":"bad")}</td></tr>`;
+  }
+  html += `<tr><td><b>Checks passed</b></td><td class="num"><b>${nA} / ${tot}</b></td><td class="num recc"><b>${nB} / ${tot}</b></td></tr></table>`;
+  $("recTable").innerHTML = html;
+
+  const why = [];
+  if (rec.pf!==r.pf || rec.ps!==r.ps){
+    const bits=[];
+    if(!r.intX && rec.intX) bits.push("the field now divides evenly into steps");
+    if(rec.dwLo/rec.tmin > r.dwLo/r.tmin*1.05) bits.push(`the shortest dwell grows to ${(rec.dwLo/rec.tmin).toFixed(1)}× the minimum dose time (more margin)`);
+    if(rec.rippleX < r.rippleX*0.5 && r.rippleX>0.05) bits.push("dose ripple drops");
+    if(rec.d/rec.pmax < r.d/r.pmax) bits.push(`overlap is ${fmtNum(rec.d/rec.pmax,2)}× the step, still enough for uniform dose`);
+    why.push(`<b>Step ${r.pf}/${r.ps} → ${rec.pf} dots</b> (${fmtNum(r.px,3)} → ${fmtNum(rec.px,3)} nm)${bits.length?": "+bits.join("; "):""}.`);
+  } else why.push("<b>Step unchanged</b> — it already meets the checks.");
+  if (Math.abs(rec.I/r.I-1) > 0.005){
+    why.push(`<b>Target beam current ${fmtA4(r.I)} → ${fmtA4(rec.I)}</b>: probe ${fmtNum(r.d,3)} → ${fmtNum(rec.d,3)} nm. Limits still hold if the real current lands within ±${(rec.tol*100).toFixed(0)} % of it.`);
+  } else why.push("<b>Beam current unchanged</b>.");
+  if (rec.tTotal > r.tTotal*1.02) why.push(`Write time is ${(rec.tTotal/r.tTotal).toFixed(2)}× longer than your settings (${fmtTime(rec.tTotal)} vs ${fmtTime(r.tTotal)}). Choose "Fastest write" priority if speed matters more.`);
+  else if (rec.tTotal < r.tTotal*0.98) why.push(`Write time is ${(r.tTotal/rec.tTotal).toFixed(2)}× shorter than your settings.`);
+  if (info.usingList) why.push(`Chosen from your list of available currents.`);
+  why.push(`<b>Workflow:</b> tune the beam on the Faraday cup to ${fmtA4(rec.I)}, then type the <u>measured</u> current into "Beam current" and press Execute. The dwell times and checks are recomputed from the measured value.`);
+  if (info.note) why.push(`<span class="a">Note:</span> ${info.note}`);
+  // other apertures at the recommended current
+  const alt = Object.keys(CURVES).filter(k=>k!==rec.ap).map(k=>{ const bd=beamDia(rec.I,k); return {k, d:bd.d, ok:bd.flag==="ok"}; }).filter(x=>x.ok && x.d < rec.d*0.9);
+  if (alt.length) why.push(`At ${fmtA(rec.I)} a ${alt.map(x=>`${x.k} µm aperture gives Ø ${fmtNum(x.d,3)} nm`).join(", ")} (smaller than ${fmtNum(rec.d,3)} nm).`);
+  $("recWhy").innerHTML = why.map(x=>`<li>${x}</li>`).join("");
+}
+
+function blankCanvas(id,msg){
+  const cv=$(id), ctx=cv.getContext("2d"); ctx.clearRect(0,0,cv.width,cv.height); ctx.fillStyle="#fff"; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.fillStyle="#667085"; ctx.font="16px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillText(msg,cv.width/2,cv.height/2);
+}
+
+let altIdx = 0;
+function run(keepIdx){
+  if (!keepIdx) altIdx = 0;
+  const r = calculate();
+  const st = $("status");
+  if (!r){ st.className="status bad"; st.innerHTML="Enter positive numbers in all required fields."; return; }
+  if (r.error){ st.className="status bad"; st.innerHTML=r.error; return; }
+
+  const u = r.unit;
+  $("pitchNm").innerHTML = `Min address unit ${fmtNum(u,3)} nm &rarr; pitch X ${fmtNum(r.px,3)} nm, Y ${fmtNum(r.py,3)} nm`;
+
+  // status
+  const lowBad = !r.withinMin, hiBad = !r.withinMax;
+  const lim = (ok, txt) => ok ? txt : txt;
+  const tbl = `<table>
+    <tr><th></th><th>Dose factor</th><th>Dwell time</th><th>Limit</th></tr>
+    <tr><td>Shortest dwell</td><td class="num">${r.fLo}</td><td class="num ${lowBad?"badc":""}">${fmtClk(r.dwLo,r.tmin,r.res)}</td><td>&ge; ${fmtDwell(r.tmin)} ${lowBad?"&#10007;":"&#10003;"}</td></tr>
+    <tr><td>Longest dwell</td><td class="num">${r.fHi}</td><td class="num ${hiBad?"badc":""}">${fmtClk(r.dwHi,r.tmin,r.res)}</td><td>${isFinite(r.tmax)?`&le; ${fmtDwell(r.tmax)} ${hiBad?"&#10007;":"&#10003;"}`:"no maximum set"}</td></tr>
+    <tr><td>Normal dose (factor 1)</td><td class="num">1</td><td class="num">${fmtDwell(r.tus)}</td><td></td></tr>
+  </table>`;
+  if (r.within){
+    st.className="status ok";
+    st.innerHTML = `WITHIN LIMIT &mdash; every dwell is at least ${fmtDwell(r.tmin)}${isFinite(r.tmax)?` and at most ${fmtDwell(r.tmax)}`:""}.`+ tbl +
+      `<small>You can raise the beam current up to <b>${fmtA(r.Imax)}</b> before the shortest dwell reaches the ${fmtDwell(r.tmin)} limit.</small>`;
+  } else if (lowBad){
+    st.className="status bad";
+    st.innerHTML = `OUT OF LIMIT &mdash; the shortest dwell is below the ${fmtDwell(r.tmin)} minimum.`+ tbl +
+      `<small>To fix: lower the beam current to <b>${fmtA(r.Imax)}</b> or less, or use a larger step, or raise the lowest dose factor.</small>`;
+  } else {
+    st.className="status bad";
+    st.innerHTML = `OUT OF LIMIT &mdash; the longest dwell is above the ${fmtDwell(r.tmax)} maximum.`+ tbl +
+      `<small>To fix: raise the beam current to <b>${fmtA(r.Imin)}</b> or more, or use a smaller step, or lower the highest dose factor.</small>`;
+  }
+
+  // result tiles
+  const bflag = r.beam.flag==="ok" ? `from ${r.ap} µm curve` :
+                r.beam.flag==="below" ? `below curve start (${fmtA(r.beam.range[0])}): value held flat` :
+                `ABOVE ${r.ap} µm curve end (${fmtA(r.beam.range[1])}): extrapolated`;
+  const tiles = [
+    kv("Beam diameter (probe)", fmtNum(r.d,3)+" nm", bflag, "hl"),
+    kv("Overlap ratio Ø / pitch", fmtNum(r.d/r.pmax,3), r.d>=r.pmax ? "beams overlap" : "GAPS between beams"),
+    kv("Pitch X / Y", fmtNum(r.px,3)+" / "+fmtNum(r.py,3)+" nm", `${r.pf} × ${r.ps} dots × ${fmtNum(r.unit,3)} nm`),
+    kv("Dose time (ideal)", fmtDwell(r.tus), `${r.D} µC/cm² · ${fmtNum(r.px*r.py,3)} nm² / ${fmtA(r.I)}`, r.within?"hl":"hl badv"),
+    kv("Dose time (as set)", fmtDwell(r.tq_us), `rounded to ${fmtDwell(r.res)} resolution`),
+    kv("Dwell at lowest factor", fmtDwell(r.dwLo), `${r.fLo} × base · limit ≥ ${fmtDwell(r.tmin)}`, r.withinMin?"hl":"hl badv"),
+    kv("Dwell at highest factor", fmtDwell(r.dwHi), isFinite(r.tmax)?`${r.fHi} × base · limit ≤ ${fmtDwell(r.tmax)}`:`${r.fHi} × base`, r.withinMax?"":"badv"),
+    kv("Delivered dose", fmtNum(r.Dact,4)+" µC/cm²", `${r.err>=0?"+":""}${r.err.toFixed(2)} % vs target`),
+    kv("Max current at limit", fmtA(r.Imax), `lowest factor × dwell = ${fmtDwell(r.tmin)}`),
+    kv("Dots per side / field", Math.round(r.nx).toLocaleString()+" × "+Math.round(r.ny).toLocaleString(), `${fmtNum(r.dotsFull,3)} dots if fully exposed`),
+    kv("Time per field", fmtTime(r.tField), `${(r.frac*100).toFixed(0)}% exposed at factor 1, excl. overhead`),
+    kv("Total write time", fmtTime(r.tTotal), `${r.nf} field(s), excl. overhead`, "hl")
+  ];
+  $("kvs").innerHTML = tiles.join("");
+
+  // warnings
+  const w = [];
+  if (r.beam.flag==="above") w.push(`Current ${fmtA(r.I)} is beyond the plotted range of the ${r.ap} µm aperture (max ${fmtA(r.beam.range[1])}). Try a larger aperture; beam size is extrapolated.`);
+  if (r.beam.flag==="below") w.push(`Current is below the start of the ${r.ap} µm curve; beam size shown is the flat low-current value.`);
+  if (r.d < r.pmax*0.999) w.push(`Beam diameter (${fmtNum(r.d,3)} nm) is smaller than the pitch (${fmtNum(r.pmax,3)} nm): the exposure will have gaps — reduce the pitch.`);
+  if (r.d > r.pmin*8) w.push(`Beam is ${(r.d/r.pmin).toFixed(0)}× larger than the pitch: very heavy overlap. Fine for uniform fills, but the pitch can be coarser to save write time/dwell margin.`);
+  if (r.within && Math.abs(r.errLo) > 2) w.push(`Dose time can only be set in steps of ${fmtDwell(r.res)}, so the lowest-dose-factor shapes (${fmtDwell(r.dwLo)}) are off by ${r.errLo.toFixed(1)} %. Check the dose-time resolution value for your system.`);
+  if (r.within && r.dwLo/r.tmin < r.minTicks-0.02) w.push(`The shortest dwell is only ${(r.dwLo/r.tmin).toFixed(2)}× the minimum dose time (your margin: ${r.minTicks}×). Very short pulses can be distorted by the blanker. Raise the lowest dose factor or the dose, or lower the beam current.`);
+  if (r.within && !r.worstMinOK) w.push(`If the real current is ${(r.tol*100).toFixed(0)} % higher than entered, the shortest dwell becomes ${fmtDwell(r.dwLoW)} — below the ${fmtDwell(r.tmin)} minimum. Aim for a lower current.`);
+  if (r.within && !r.worstMaxOK) w.push(`If the real current is ${(r.tol*100).toFixed(0)} % lower than entered, the longest dwell becomes ${fmtDwell(r.dwHiW)} — above the ${fmtDwell(r.tmax)} maximum. Aim for a higher current.`);
+  if (Math.abs(r.nx-Math.round(r.nx)) > 1e-6) w.push(`Field size / pitch is not an integer (${r.nx.toFixed(2)} dots across).`);
+  $("warns").innerHTML = w.map(x=>`<li>${x}</li>`).join("");
+
+  const all = recommend(r, $("mode").value);
+  let info = all;
+  if (!all.none){ altIdx = altIdx % all.options.length; info = Object.assign({}, all.options[altIdx], {none:false, n:all.options.length, k:altIdx+1, mainFeasible:all.mainFeasible}); }
+  const rec = info.none ? null : calculate({pf:info.pf, ps:info.pf, I:info.I});
+  renderRec(r, rec, info);
+  const vw = Math.max(viewWFor(r), rec?viewWFor(rec):0), sp = Math.max(spanFor(r), rec?spanFor(rec):0);
+  draw2D(r, "cv2dA", "leg2dA", vw);
+  draw1D(r, "cv1dA", "leg1dA", sp);
+  if (rec){ draw2D(rec, "cv2dB", "leg2dB", vw); draw1D(rec, "cv1dB", "leg1dB", sp); }
+  else { blankCanvas("cv2dB","No recommendation"); blankCanvas("cv1dB","No recommendation"); $("leg2dB").textContent=""; $("leg1dB").textContent=""; }
+  drawProbe(r, rec);
+  drawRough(r, rec);
+}
+
+let lastCurU = parseFloat($("curU").value);
+$("curU").addEventListener("change", () => {
+  const nu = parseFloat($("curU").value), v = parseFloat($("cur").value);
+  if (isFinite(v)) $("cur").value = Number((v*lastCurU/nu).toPrecision(6));
+  lastCurU = nu; run();
+});
+$("mode").addEventListener("change", () => run());
+$("another").addEventListener("click", () => { altIdx++; run(true); });
+$("apply").addEventListener("click", () => {
+  const info = window._rec; if (!info) return;
+  $("pf").value = info.pf; $("ps").value = info.pf;
+  if (info.I < 1e-9){ $("curU").value="1e-12"; lastCurU=1e-12; $("cur").value=Number((info.I/1e-12).toPrecision(5)); }
+  else               { $("curU").value="1e-9";  lastCurU=1e-9;  $("cur").value=Number((info.I/1e-9).toPrecision(5)); }
+  run();
+});
+$("go").addEventListener("click", () => run());
+document.querySelectorAll("input,select").forEach(el => el.addEventListener("keydown", e => { if (e.key==="Enter") run(); }));
+run();
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 'use strict';
 
 const CFG = window.FAB_CONFIG || {};
-const BUILD = '2026-12-15-1';
+const BUILD = '2026-12-21-1';
 const LS_KEY = 'fabtracker.v1';
 const MAX_UPLOAD = 25 * 1024 * 1024;
 const SYNC_MS = 30000;
@@ -57,6 +57,13 @@ const pathOf = key => key.startsWith('r~') ? recipePath(key.slice(2)) : layoutPa
 const presetsPath = () => `${dataDir()}/presets.json`;
 const routeR = () => { const m = location.hash.match(/^#r-([A-Za-z0-9]+)$/); return m ? m[1] : null; };
 const isRecipes = () => location.hash === '#recipes';
+const isTools = () => /^#tools?(-|$)/.test(location.hash);
+const routeT = () => { const m = location.hash.match(/^#tool-([a-z0-9-]+)$/); return m ? TOOLS.find(t => t.id === m[1]) || null : null; };
+/* Tools: small self-contained modules, each one a page in tools/. Add a module by dropping its HTML file in tools/ and listing it here. */
+const TOOLS = [
+  {id:'ebl-dose', name:'EBL dose setting', file:'tools/ebl-dose.html', group:'Fab',
+   desc:'Elionix EBL dose time, beam overlap and step-size calculator, with recommended settings, edge roughness and probe-size plots.'}
+];
 const RECIPE_STATUS = [['active','Active'],['draft','Draft'],['retired','Retired']];
 const route = () => { const m = location.hash.match(/^#l-([A-Za-z0-9]+)$/); return m ? m[1] : null; };
 
@@ -658,8 +665,8 @@ function viewSetup(){
 
 /* ---------- views ---------- */
 function topbar(extra){
-  const onR = isRecipes() || !!routeR();
-  return `<header class="top"><h1><a href="#overview">Fab tracker</a></h1><nav class="nav" aria-label="Sections"><a href="#overview" class="${onR ? '' : 'on'}">Layouts</a><a href="#recipes" class="${onR ? 'on' : ''}">Recipes</a></nav>${extra || ''}
+  const onT = isTools(), onR = !onT && (isRecipes() || !!routeR()), onL = !onT && !onR;
+  return `<header class="top"><h1><a href="#overview">Fab tracker</a></h1><nav class="nav" aria-label="Sections"><a href="#overview" class="${onL ? 'on' : ''}">Layouts</a><a href="#recipes" class="${onR ? 'on' : ''}">Recipes</a><a href="#tools" class="${onT ? 'on' : ''}">Tools</a></nav>${extra || ''}
     ${S.me ? `<div class="me">${who(S.me.login)} <button class="btn ghost" data-act="signout">Sign out</button></div>` : ''}</header>`;
 }
 const fmtDate = d => { const [y, m, dd] = String(d).split('-').map(Number); return y ? new Date(y, m - 1, dd).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}) : ''; };
@@ -911,6 +918,16 @@ function rList(){
     </div>${col ? '' : `<div class="rows">${arr.map(rRow).join('')}</div>`}</section>`;
     }).join('');
 }
+function viewTools(){
+  const groups = [...new Set(TOOLS.map(t => t.group))];
+  return topbar() + `<div class="toolhead"><h2>Fab tools</h2><p class="hint">Small calculators and helpers for fabrication and recipe work. They run in your browser and don’t read or change the tracker data.</p></div>` +
+    groups.map(g => `<section class="group"><h2>${esc(g)} <span>${TOOLS.filter(t => t.group === g).length}</span></h2><div class="toolgrid">${TOOLS.filter(t => t.group === g).map(t =>
+      `<a class="toolcard" href="#tool-${t.id}"><strong>${esc(t.name)}</strong><span>${esc(t.desc)}</span></a>`).join('')}</div></section>`).join('');
+}
+function viewTool(t){
+  return topbar() + `<div class="toolbar"><a class="btn ghost" href="#tools">← All tools</a><h2>${esc(t.name)}</h2><a class="btn ghost" href="${esc(t.file)}" target="_blank" rel="noopener">Open in new tab</a></div>
+  <iframe class="toolframe" src="${esc(t.file)}?v=${BUILD}" title="${esc(t.name)}" onload="try{const d=this.contentDocument;this.style.height=Math.max(600,d.documentElement.scrollHeight+8)+'px';new ResizeObserver(()=>{this.style.height=Math.max(600,d.documentElement.scrollHeight+8)+'px'}).observe(d.body)}catch(e){}"></iframe>`;
+}
 function viewRecipes(){
   const procs = [...new Set(S.R.map(r => r.process).filter(Boolean))].sort();
   return topbar(S.canWrite ? `<button class="btn primary" data-act="newrecipe">${ico('plus')} New recipe</button>` : '') + `
@@ -1135,13 +1152,14 @@ function render(){
   S.dirty = false;
   const ae = document.activeElement, live = ae && ae.dataset && ae.dataset.live;
   const sel = live ? [ae.selectionStart, ae.selectionEnd] : null;
+  if (S.mode === 'app' && S.loaded && routeT() && $app.querySelector('iframe.toolframe')) return;   // keep the tool's inputs when background sync re-renders
   let html;
   if (S.mode === 'boot') html = '<div class="empty">Loading…</div>';
   else if (S.mode === 'setup') html = viewSetup();
   else if (!S.loaded) html = topbar() + (S.err ? `<div class="empty"><strong>Couldn’t load the data</strong>GitHub returned “${esc(S.err)}”. Check the repository name and that your token can read it.<br><button class="btn" data-act="refresh">Try again</button> <button class="btn" data-act="signout">Change sign-in</button></div>` : '<div class="empty">Loading layouts from GitHub…</div>');
   else {
     const r = route();
-    html = (S.canWrite ? '' : '<div class="banner">You have read-only access to this repository, so you can’t update steps.</div>') + (r ? viewDetail(r) : routeR() ? viewRecipe(routeR()) : isRecipes() ? viewRecipes() : viewOverview());
+    html = (S.canWrite ? '' : '<div class="banner">You have read-only access to this repository, so you can’t update steps.</div>') + (r ? viewDetail(r) : routeT() ? viewTool(routeT()) : isTools() ? viewTools() : routeR() ? viewRecipe(routeR()) : isRecipes() ? viewRecipes() : viewOverview());
   }
   if (S.mode === 'app' && S.loaded) html += `<footer class="ver">Fab tracker, build ${BUILD}</footer>`;
   $app.innerHTML = html;
