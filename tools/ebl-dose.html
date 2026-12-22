@@ -218,7 +218,8 @@
 
     <div class="card">
       <h2>Probe size vs beam current (50 kV, digitized from manual p.19)</h2>
-      <canvas id="cvProbe" width="1100" height="420"></canvas>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap"><button id="pzAuto" style="width:auto;margin:0;padding:6px 12px;font-size:13px">Zoom to my points</button><button id="pzReset" style="width:auto;margin:0;padding:6px 12px;font-size:13px;background:transparent;color:var(--acc);border:1px solid var(--acc)">Reset zoom</button><span class="legend" style="margin:0">or drag a box on the plot to zoom in</span></div>
+      <canvas id="cvProbe" width="1100" height="420" style="cursor:crosshair;touch-action:none"></canvas>
       <div class="legend" id="legProbe"></div>
     </div>
 
@@ -526,29 +527,38 @@ function drawProbe(r, rec, man){
   const cv=$("cvProbe"), ctx=cv.getContext("2d"), W=cv.width, H=cv.height;
   ctx.clearRect(0,0,W,H); ctx.fillStyle=P.bg; ctx.fillRect(0,0,W,H);
   const L=70,R=24,T=20,B=52, pw=W-L-R, ph=H-T-B;
-  const xlo=-12, xhi=Math.max(-7, Math.ceil(Math.log10(Math.max(r.I, rec?rec.I:0, man?man.I:0))+0.01));
-  const ylo=0, yhi=Math.max(3, Math.ceil(Math.log10(Math.max(r.d, rec?rec.d:0, man?man.d:0))+0.01));   // log10 nm: 1 nm .. 1000 nm
+  let xlo=-12, xhi=Math.max(-7, Math.ceil(Math.log10(Math.max(r.I, rec?rec.I:0, man?man.I:0))+0.01));
+  let ylo=0, yhi=Math.max(3, Math.ceil(Math.log10(Math.max(r.d, rec?rec.d:0, man?man.d:0))+0.01));   // log10 nm: 1 nm .. 1000 nm
+  const pts=[r,rec,man].filter(Boolean);
+  window._probeAuto = {xlo:Math.log10(Math.min(...pts.map(q=>q.I)))-0.35, xhi:Math.log10(Math.max(...pts.map(q=>q.I)))+0.35,
+                       ylo:Math.log10(Math.min(...pts.map(q=>q.d)))-0.25, yhi:Math.log10(Math.max(...pts.map(q=>q.d)))+0.25};
+  const Z = window._probeZoom;
+  if (Z){ xlo=Z.xlo; xhi=Z.xhi; ylo=Z.ylo; yhi=Z.yhi; }
+  window._probeGeo = {L,T,pw,ph,xlo,xhi,ylo,yhi,W,H};
   const X=I=>L+(Math.log10(I)-xlo)/(xhi-xlo)*pw;
   const Y=d=>T+ph-(Math.log10(d)-ylo)/(yhi-ylo)*ph;
   // grid + labels
   ctx.font="13px system-ui,sans-serif"; ctx.textAlign="center";
-  for(let e=xlo;e<=xhi;e++){
+  const xz = (xhi-xlo) < 2.5;
+  for(let e=Math.floor(xlo);e<=Math.ceil(xhi);e++){
     for(let m=1;m<10;m++){
-      const x=X(m*Math.pow(10,e)); if(x>L+pw+1) break;
+      const v=m*Math.pow(10,e), x=X(v); if(x<L-1||x>L+pw+1) continue;
       ctx.strokeStyle=m===1?P.grid1:P.grid2; ctx.lineWidth=1;
       ctx.beginPath(); ctx.moveTo(x,T); ctx.lineTo(x,T+ph); ctx.stroke();
+      if (xz ? (m===1||m===2||m===5||(xhi-xlo)<0.8) : m===1){ ctx.fillStyle=P.mut; ctx.fillText(xz?fmtA(v):"1e"+e, x, T+ph+18); }
     }
-    ctx.fillStyle=P.mut; ctx.fillText("1e"+e, X(Math.pow(10,e)), T+ph+18);
   }
   ctx.textAlign="right";
-  for(let e=ylo;e<=yhi;e++){
+  const yz = (yhi-ylo) < 2.5;
+  for(let e=Math.floor(ylo)-1;e<=Math.ceil(yhi);e++){
     for(let m=1;m<10;m++){
-      const y=Y(m*Math.pow(10,e)); if(y<T-1) break;
+      const v=m*Math.pow(10,e), y=Y(v); if(y<T-1||y>T+ph+1) continue;
       ctx.strokeStyle=m===1?P.grid1:P.grid2;
       ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(L+pw,y); ctx.stroke();
+      if (yz ? (m===1||m===2||m===3||m===5||m===7||(yhi-ylo)<0.8) : m===1){ ctx.fillStyle=P.mut; ctx.fillText(Number(v.toPrecision(2))+" nm", L-8, y+4); }
     }
-    ctx.fillStyle=P.mut; ctx.fillText(Math.pow(10,e)+" nm", L-8, Y(Math.pow(10,e))+4);
   }
+  ctx.save(); ctx.beginPath(); ctx.rect(L,T,pw,ph); ctx.clip();
   ctx.textAlign="center"; ctx.fillStyle=P.mut;
   ctx.fillText("Beam current (A)", L+pw/2, H-10);
 
@@ -561,6 +571,7 @@ function drawProbe(r, rec, man){
     CURVES[k].forEach((pt,i)=>{ const x=X(pt[0]), y=Y(pt[1]); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
     ctx.stroke(); ctx.globalAlpha=1;
   });
+  ctx.restore();
   // legend
   ctx.textAlign="left"; ctx.font="13px system-ui,sans-serif";
   let ly=T+14;
@@ -976,6 +987,7 @@ function run(keepIdx){
   if (rec){ draw2D(rec, "cv2dB", "leg2dB", vw); draw1D(rec, "cv1dB", "leg1dB", sp); }
   else { blankCanvas("cv2dB","No recommendation"); blankCanvas("cv1dB","No recommendation"); $("leg2dB").textContent=""; $("leg1dB").textContent=""; }
   if (man){ draw2D(man, "cv2dC", "leg2dC", vw); draw1D(man, "cv1dC", "leg1dC", sp); }
+  window._lastR=r; window._lastRec=rec; window._lastMan=man;
   drawProbe(r, rec, man);
   drawRough(r, rec, man);
 }
@@ -988,6 +1000,26 @@ $("curU").addEventListener("change", () => {
   lastCurU = nu; run();
 });
 $("mode").addEventListener("change", () => run());
+$("pzAuto").addEventListener("click", () => { window._probeZoom = Object.assign({}, window._probeAuto); run(true); });
+$("pzReset").addEventListener("click", () => { window._probeZoom = null; run(true); });
+(function(){
+  const cv=$("cvProbe"); let st=null;
+  const pos=e=>{ const b=cv.getBoundingClientRect(); return {x:(e.clientX-b.left)*cv.width/b.width, y:(e.clientY-b.top)*cv.height/b.height}; };
+  cv.addEventListener("pointerdown", e=>{ st=pos(e); cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointermove", e=>{
+    if(!st) return; const g=window._probeGeo, c=pos(e);
+    drawProbe(window._lastR, window._lastRec, window._lastMan);
+    const ctx=cv.getContext("2d"); ctx.strokeStyle="#7c3aed"; ctx.setLineDash([4,3]); ctx.lineWidth=1.5; ctx.strokeRect(st.x,st.y,c.x-st.x,c.y-st.y); ctx.setLineDash([]);
+  });
+  cv.addEventListener("pointerup", e=>{
+    if(!st) return; const g=window._probeGeo, c=pos(e), a=st; st=null;
+    if(Math.abs(c.x-a.x)<8||Math.abs(c.y-a.y)<8){ drawProbe(window._lastR, window._lastRec, window._lastMan); return; }
+    const fx=x=>g.xlo+(Math.min(Math.max(x,g.L),g.L+g.pw)-g.L)/g.pw*(g.xhi-g.xlo);
+    const fy=y=>g.ylo+(g.T+g.ph-Math.min(Math.max(y,g.T),g.T+g.ph))/g.ph*(g.yhi-g.ylo);
+    window._probeZoom={xlo:Math.min(fx(a.x),fx(c.x)), xhi:Math.max(fx(a.x),fx(c.x)), ylo:Math.min(fy(a.y),fy(c.y)), yhi:Math.max(fy(a.y),fy(c.y))};
+    drawProbe(window._lastR, window._lastRec, window._lastMan);
+  });
+})();
 $("cmpOn").addEventListener("change", () => {
   if ($("cmpOn").checked){ $("mpf").value=$("pf").value; $("mps").value=$("ps").value; $("mcur").value=$("cur").value; $("mcurU").value=$("curU").value; $("map").value=$("ap").value; }
   run(true);
