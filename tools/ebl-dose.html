@@ -67,6 +67,17 @@
   @media(max-width:900px){.cmp{grid-template-columns:1fr}}
   .cmph{font-weight:700;margin:0 0 6px;font-size:14px}
   .cmph.rec{color:var(--ok)}
+  .cmph.man{color:#7c3aed}
+  .cmp.three{grid-template-columns:1fr 1fr 1fr}
+  @media(max-width:1100px){.cmp.three{grid-template-columns:1fr}}
+  .manCol{display:none}
+  .cmp.three .manCol{display:block}
+  .cmpT td.manc{background:#f5f0fe}
+  .cmpT th.manh{color:#7c3aed}
+  .manbox{display:none;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+  .manbox.on{display:block}
+  .manbox .row{grid-template-columns:1fr 112px 60px}
+  canvas{max-width:100%}
   footer{max-width:1280px;margin:0 auto;padding:0 22px 22px;color:var(--mut);font-size:12px}
   @media (prefers-color-scheme: dark){
     :root{
@@ -88,6 +99,8 @@
     .kv{background:#171C25}
     .kv.hl{border-color:#35477D;background:#1A2340}
     .cmpT td.recc{background:#17302A}
+    .cmpT td.manc{background:#2a2140;color:var(--ink)}
+    .cmph.man,.cmpT th.manh{color:#C58BF2}
     code{background:#2A3241}
     canvas{background:#171C25}
   }
@@ -155,6 +168,14 @@
 
     <div class="card" id="recCard">
       <h2>Recommended settings</h2>
+      <div class="rec-top" style="margin-bottom:0"><label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="cmpOn" style="width:auto"> Compare with a manual setting</label></div>
+      <div class="manbox" id="manBox">
+        <div class="sub" style="margin:0 0 4px">A second setting of your own, shown next to your inputs and the recommendation. Everything else (dose, field, dots, limits) is shared.</div>
+        <div class="row"><label for="mpf">Feed pitch (X)</label><input id="mpf" type="number" step="1" min="1" value="4"><span class="u">dots</span></div>
+        <div class="row"><label for="mps">Scan pitch (Y)</label><input id="mps" type="number" step="1" min="1" value="4"><span class="u">dots</span></div>
+        <div class="row"><label for="mcur">Beam current</label><input id="mcur" type="number" step="any" value="5"><select id="mcurU" style="padding:6px 2px"><option value="1e-9" selected>nA</option><option value="1e-12">pA</option></select></div>
+        <div class="row"><label for="map">Objective aperture</label><select id="map" style="grid-column:span 2"><option value="120">120 &micro;m</option><option value="60" selected>60 &micro;m</option><option value="30">30 &micro;m</option></select></div>
+      </div>
       <div class="rec-top">
         <label for="mode">Priority</label>
         <select id="mode">
@@ -173,9 +194,19 @@
 
     <div class="card">
       <h2>Compare &mdash; beam overlap (same scale)</h2>
-      <div class="cmp">
+      <div class="cmp" id="cmp2d">
         <div><div class="cmph">Your settings</div><canvas id="cv2dA" width="700" height="400"></canvas><div class="legend" id="leg2dA"></div></div>
         <div><div class="cmph rec">Recommended</div><canvas id="cv2dB" width="700" height="400"></canvas><div class="legend" id="leg2dB"></div></div>
+        <div class="manCol"><div class="cmph man">Manual</div><canvas id="cv2dC" width="700" height="400"></canvas><div class="legend" id="leg2dC"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Compare &mdash; accumulated dose profile (Gaussian beam, FWHM = beam diameter)</h2>
+      <div class="cmp" id="cmp1d">
+        <div><div class="cmph">Your settings</div><canvas id="cv1dA" width="700" height="300"></canvas><div class="legend" id="leg1dA"></div></div>
+        <div><div class="cmph rec">Recommended</div><canvas id="cv1dB" width="700" height="300"></canvas><div class="legend" id="leg1dB"></div></div>
+        <div class="manCol"><div class="cmph man">Manual</div><canvas id="cv1dC" width="700" height="300"></canvas><div class="legend" id="leg1dC"></div></div>
       </div>
     </div>
 
@@ -191,13 +222,6 @@
       <div class="legend" id="legProbe"></div>
     </div>
 
-    <div class="card">
-      <h2>Compare &mdash; accumulated dose profile (Gaussian beam, FWHM = beam diameter)</h2>
-      <div class="cmp">
-        <div><div class="cmph">Your settings</div><canvas id="cv1dA" width="700" height="300"></canvas><div class="legend" id="leg1dA"></div></div>
-        <div><div class="cmph rec">Recommended</div><canvas id="cv1dB" width="700" height="300"></canvas><div class="legend" id="leg1dB"></div></div>
-      </div>
-    </div>
   </div>
 </div>
 
@@ -233,8 +257,8 @@ function beamDia(I, ap){
 const $ = id => document.getElementById(id);
 const DARK = matchMedia("(prefers-color-scheme: dark)");
 const PAL = () => DARK.matches
-  ? {bg:"#171C25", mut:"#9BA6B7", ink:"#E7EBF1", grid:"#2A3241", grid1:"#3B4558", grid2:"#232B38", lbl:"rgba(23,28,37,0.92)", blue:"124,156,245", acc:"#7C9CF5", dk:"#A9BEFA", ok:"#55C99C", bad:"#F27F72", amber:"#E3A04B", dot:"#F59E4B", c120:"#F27F72", c60:"#7C9CF5", c30:"#55C99C"}
-  : {bg:"#fff", mut:"#667085", ink:"#1c2230", grid:"#e5e8ef", grid1:"#cfd5df", grid2:"#eef0f4", lbl:"rgba(255,255,255,0.92)", blue:"36,87,214", acc:"#2457d6", dk:"#0b3aa8", ok:"#13795b", bad:"#b42318", amber:"#b45309", dot:"#c2410c", c120:"#d92d20", c60:"#2457d6", c30:"#16a34a"};
+  ? {bg:"#171C25", mut:"#9BA6B7", ink:"#E7EBF1", grid:"#2A3241", grid1:"#3B4558", grid2:"#232B38", lbl:"rgba(23,28,37,0.92)", blue:"124,156,245", acc:"#7C9CF5", dk:"#A9BEFA", ok:"#55C99C", bad:"#F27F72", amber:"#E3A04B", dot:"#F59E4B", c120:"#F27F72", c60:"#7C9CF5", c30:"#55C99C", man:"#C58BF2"}
+  : {bg:"#fff", mut:"#667085", ink:"#1c2230", grid:"#e5e8ef", grid1:"#cfd5df", grid2:"#eef0f4", lbl:"rgba(255,255,255,0.92)", blue:"36,87,214", acc:"#2457d6", dk:"#0b3aa8", ok:"#13795b", bad:"#b42318", amber:"#b45309", dot:"#c2410c", c120:"#d92d20", c60:"#2457d6", c30:"#16a34a", man:"#7c3aed"};
 function fmtTime(s){
   if (!isFinite(s)) return "–";
   if (s < 1e-3) return (s*1e6).toFixed(2)+" µs";
@@ -460,12 +484,12 @@ function draw2D(r, cvId="cv2dA", legId="leg2dA", viewWo){
     `Darker blue = more overlapping beams. Overlap ratio &oslash;/pitch = ${fmtNum(d/r.pmax,3)}.`;
 }
 
-function drawRough(r, rec){
+function drawRough(r, rec, man){
   const P = PAL();
   const cv=$("cvRough"), ctx=cv.getContext("2d"), W=cv.width, H=cv.height;
   ctx.clearRect(0,0,W,H); ctx.fillStyle=P.bg; ctx.fillRect(0,0,W,H);
   const L=70,R=30,T=24,B=54, pw=W-L-R, ph=H-T-B;
-  const series=[{n:"Your settings", x:r, col:P.amber}]; if(rec) series.push({n:"Recommended", x:rec, col:P.ok});
+  const series=[{n:"Your settings", x:r, col:P.amber}]; if(rec) series.push({n:"Recommended", x:rec, col:P.ok}); if(man) series.push({n:"Manual", x:man, col:P.man});
   const bound=x=>Math.max(x.px,x.py)/Math.sqrt(12);
   let ymax=Math.max(r.rmax===Infinity?0:r.rmax, ...series.map(s=>Math.max(s.x.rough.worst, 0)))*1.25;
   if(!(ymax>0.2)) ymax=0.2;
@@ -497,13 +521,13 @@ function drawRough(r, rec){
     Model: dots on the step grid inside the pattern, Gaussian beam with FWHM = probe diameter, edge = 50 % of bulk dose. Resist, development, etch and beam shot noise add their own roughness on top.`;
 }
 
-function drawProbe(r, rec){
+function drawProbe(r, rec, man){
   const P = PAL();
   const cv=$("cvProbe"), ctx=cv.getContext("2d"), W=cv.width, H=cv.height;
   ctx.clearRect(0,0,W,H); ctx.fillStyle=P.bg; ctx.fillRect(0,0,W,H);
   const L=70,R=24,T=20,B=52, pw=W-L-R, ph=H-T-B;
-  const xlo=-12, xhi=Math.max(-7, Math.ceil(Math.log10(Math.max(r.I, rec?rec.I:0))+0.01));
-  const ylo=0, yhi=Math.max(3, Math.ceil(Math.log10(Math.max(r.d, rec?rec.d:0))+0.01));   // log10 nm: 1 nm .. 1000 nm
+  const xlo=-12, xhi=Math.max(-7, Math.ceil(Math.log10(Math.max(r.I, rec?rec.I:0, man?man.I:0))+0.01));
+  const ylo=0, yhi=Math.max(3, Math.ceil(Math.log10(Math.max(r.d, rec?rec.d:0, man?man.d:0))+0.01));   // log10 nm: 1 nm .. 1000 nm
   const X=I=>L+(Math.log10(I)-xlo)/(xhi-xlo)*pw;
   const Y=d=>T+ph-(Math.log10(d)-ylo)/(yhi-ylo)*ph;
   // grid + labels
@@ -572,9 +596,20 @@ function drawProbe(r, rec){
     ctx.textAlign=ta2; ctx.fillStyle=P.lbl; ctx.fillRect(ta2==="left"?tx2-4:tx2-w2-4, ry-34, w2+8, 22);
     ctx.fillStyle=P.ok; ctx.fillText(l2, tx2, ry-18);
   }
+  if (man){
+    const mx=X(man.I), my=Y(man.d);
+    ctx.setLineDash([5,4]); ctx.strokeStyle=P.man; ctx.lineWidth=1.3;
+    ctx.beginPath(); ctx.moveTo(mx,T+ph); ctx.lineTo(mx,my); ctx.lineTo(L,my); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(mx,my,8,0,6.2832); ctx.fillStyle=P.man; ctx.fill(); ctx.lineWidth=2.5; ctx.strokeStyle=P.bg; ctx.stroke();
+    ctx.font="600 14px system-ui,sans-serif";
+    const l3=`Manual (${man.ap} µm): ${fmtA(man.I)} → Ø ${fmtNum(man.d,3)} nm`, w3=ctx.measureText(l3).width;
+    let tx3=mx+14, ta3="left"; if(tx3+w3>W-R){ tx3=mx-14; ta3="right"; }
+    ctx.textAlign=ta3; ctx.fillStyle=P.lbl; ctx.fillRect(ta3==="left"?tx3-4:tx3-w3-4, my+34, w3+8, 22);
+    ctx.fillStyle=P.man; ctx.fillText(l3, tx3, my+50);
+  }
   $("legProbe").innerHTML = out
     ? `<b style="color:${P.bad}">Operating point is outside the plotted ${r.ap} µm curve</b> (${fmtA(r.beam.range[0])} – ${fmtA(r.beam.range[1])}); hollow marker = extrapolated/held value.`
-    : `Orange marker = your operating point on the ${r.ap} µm curve (green = recommended): ${fmtA(r.I)} → beam diameter ≈ ${fmtNum(r.d,3)} nm. Compare against the manual's graph (printed page 19) to confirm.`;
+    : `Orange marker = your operating point on the ${r.ap} µm curve (green = recommended, purple = manual): ${fmtA(r.I)} → beam diameter ≈ ${fmtNum(r.d,3)} nm. Compare against the manual's graph (printed page 19) to confirm.`;
 }
 
 function draw1D(r, cvId="cv1dA", legId="leg1dA", spano){
@@ -772,7 +807,7 @@ function recommend(b, mode){
   return {none:false, options, mainFeasible:!!main};
 }
 
-function renderRec(r, rec, info){
+function renderRec(r, rec, info, man){
   const mode = $("mode").value;
   $("modeDesc").textContent = MODES[mode].desc;
   window._rec = info.none ? null : info;
@@ -808,20 +843,21 @@ function renderRec(r, rec, info){
     ["Field ÷ step",           x=>({t:`${x.nx.toLocaleString(undefined,{maximumFractionDigits:2})} dots`, s:x.intX?"good":"warn"})],
     ["Write time",             x=>({t:fmtTime(x.tTotal)})]
   ];
-  let html = `<table class="cmpT"><tr><th>Setting</th><th>Your settings</th><th>Recommended</th></tr>`;
-  let nA=0,nB=0,tot=0;
+  let html = `<table class="cmpT"><tr><th>Setting</th><th>Your settings</th><th>Recommended</th>${man?'<th class="manh">Manual</th>':""}</tr>`;
+  let nA=0,nB=0,nC=0,tot=0;
   rows.forEach(([name,f])=>{
-    const a=f(r), b=f(rec);
-    if (a.s){ tot++; if(a.s==="good") nA++; if(b.s==="good") nB++; }
+    const a=f(r), b=f(rec), c=man?f(man):null;
+    if (a.s){ tot++; if(a.s==="good") nA++; if(b.s==="good") nB++; if(c&&c.s==="good") nC++; }
     const chg = a.t!==b.t ? " chg" : "";
-    html += `<tr><td>${name}</td><td class="num">${a.t} ${tick(a.s)}</td><td class="num recc${chg}">${b.t} ${tick(b.s)}</td></tr>`;
+    html += `<tr><td>${name}</td><td class="num">${a.t} ${tick(a.s)}</td><td class="num recc${chg}">${b.t} ${tick(b.s)}</td>${c?`<td class="num manc${a.t!==c.t?" chg":""}">${c.t} ${tick(c.s)}</td>`:""}</tr>`;
   });
   {
     const chg = rec.tTotal/r.tTotal-1, okT = !isFinite(r.tchg) || Math.abs(chg) <= r.tchg+0.03;
     tot++; nA++; if (okT) nB++;
-    html += `<tr><td>Write-time change vs yours</td><td class="num">&mdash;</td><td class="num recc${Math.abs(chg)>0.005?" chg":""}">${chg>=0?"+":""}${(chg*100).toFixed(0)} % ${tick(okT?"good":"bad")}</td></tr>`;
+    const cm = man ? man.tTotal/r.tTotal-1 : 0, okM = man ? (!isFinite(r.tchg) || Math.abs(cm) <= r.tchg+0.03) : false; if (okM) nC++;
+    html += `<tr><td>Write-time change vs yours</td><td class="num">&mdash;</td><td class="num recc${Math.abs(chg)>0.005?" chg":""}">${chg>=0?"+":""}${(chg*100).toFixed(0)} % ${tick(okT?"good":"bad")}</td>${man?`<td class="num manc">${cm>=0?"+":""}${(cm*100).toFixed(0)} % ${tick(okM?"good":"bad")}</td>`:""}</tr>`;
   }
-  html += `<tr><td><b>Checks passed</b></td><td class="num"><b>${nA} / ${tot}</b></td><td class="num recc"><b>${nB} / ${tot}</b></td></tr></table>`;
+  html += `<tr><td><b>Checks passed</b></td><td class="num"><b>${nA} / ${tot}</b></td><td class="num recc"><b>${nB} / ${tot}</b></td>${man?`<td class="num manc"><b>${nC} / ${tot}</b></td>`:""}</tr></table>`;
   $("recTable").innerHTML = html;
 
   const why = [];
@@ -923,14 +959,25 @@ function run(keepIdx){
   let info = all;
   if (!all.none){ altIdx = altIdx % all.options.length; info = Object.assign({}, all.options[altIdx], {none:false, n:all.options.length, k:altIdx+1, mainFeasible:all.mainFeasible}); }
   const rec = info.none ? null : calculate({pf:info.pf, ps:info.pf, I:info.I});
-  renderRec(r, rec, info);
-  const vw = Math.max(viewWFor(r), rec?viewWFor(rec):0), sp = Math.max(spanFor(r), rec?spanFor(rec):0);
+  const on = $("cmpOn").checked;
+  $("manBox").classList.toggle("on", on);
+  $("cmp2d").classList.toggle("three", on); $("cmp1d").classList.toggle("three", on);
+  let man = null;
+  if (on){
+    const mpf=Math.max(1,Math.round(parseFloat($("mpf").value))), mps=Math.max(1,Math.round(parseFloat($("mps").value))), mI=parseFloat($("mcur").value)*parseFloat($("mcurU").value);
+    $("mpf").value=mpf||""; $("mps").value=mps||"";
+    if (mpf>0 && mps>0 && mI>0) man = calculate({pf:mpf, ps:mps, I:mI, ap:$("map").value});
+    if (man && man.error) man = null;
+  }
+  renderRec(r, rec, info, man);
+  const vw = Math.max(viewWFor(r), rec?viewWFor(rec):0, man?viewWFor(man):0), sp = Math.max(spanFor(r), rec?spanFor(rec):0, man?spanFor(man):0);
   draw2D(r, "cv2dA", "leg2dA", vw);
   draw1D(r, "cv1dA", "leg1dA", sp);
   if (rec){ draw2D(rec, "cv2dB", "leg2dB", vw); draw1D(rec, "cv1dB", "leg1dB", sp); }
   else { blankCanvas("cv2dB","No recommendation"); blankCanvas("cv1dB","No recommendation"); $("leg2dB").textContent=""; $("leg1dB").textContent=""; }
-  drawProbe(r, rec);
-  drawRough(r, rec);
+  if (man){ draw2D(man, "cv2dC", "leg2dC", vw); draw1D(man, "cv1dC", "leg1dC", sp); }
+  drawProbe(r, rec, man);
+  drawRough(r, rec, man);
 }
 
 DARK.addEventListener && DARK.addEventListener('change', () => run(true));
@@ -941,6 +988,11 @@ $("curU").addEventListener("change", () => {
   lastCurU = nu; run();
 });
 $("mode").addEventListener("change", () => run());
+$("cmpOn").addEventListener("change", () => {
+  if ($("cmpOn").checked){ $("mpf").value=$("pf").value; $("mps").value=$("ps").value; $("mcur").value=$("cur").value; $("mcurU").value=$("curU").value; $("map").value=$("ap").value; }
+  run(true);
+});
+["mpf","mps","mcur","mcurU","map"].forEach(i => $(i).addEventListener("change", () => run(true)));
 $("another").addEventListener("click", () => { altIdx++; run(true); });
 $("apply").addEventListener("click", () => {
   const info = window._rec; if (!info) return;
