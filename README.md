@@ -92,7 +92,7 @@ still over 25 MB, use **Open GDS file** (it accepts `.gds` and `.gds.gz`, with n
 
 ## Tools
 The **Tools** tab (next to Layouts and Recipes) holds small standalone modules. The first is **Elionix EBL Dose Setting**
-(the Elionix dose time, beam overlap and step-size calculator). Each module is one HTML file in `tools/`, listed in the
+(the Elionix dose time, beam overlap and step-size calculator). A second module, **Resist Spin Curve and Process**, gives spin curves and a process recipe (spin, bake, dose time, developer, references) for S1805, AZ P4620, SU-8 2007/2025, LOR, ZEP520A, HSQ and PMMA. Reference PDFs can be dropped in `tools/refs/` (see the README there). Each module is one HTML file in `tools/`, listed in the
 `TOOLS` array near the top of `js/app.js`. To add one, put its file in `tools/` and add a line to `TOOLS`
 (`id`, `name`, `file`, `group`, `desc`). Tools run entirely in the browser and don't touch the tracker data.
 

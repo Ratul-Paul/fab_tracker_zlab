@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resist Spin Curve and Process Recommender</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#1c2230; --mut:#667085; --line:#dfe3ea;
+    --acc:#2457d6; --ok:#13795b; --okbg:#e6f5ef; --bad:#b42318; --badbg:#fdecea; --warn:#9a6700; --warnbg:#fff4d6; --kv:#fafbfc; --kvhl:#f3f7ff; --kvhlb:#b8c9f5;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:14px 22px;background:var(--card);border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:18px}
+  header p{margin:2px 0 0;color:var(--mut);font-size:12.5px}
+  .wrap{display:grid;grid-template-columns:340px 1fr;gap:16px;padding:16px 22px;max-width:1280px;margin:0 auto}
+  @media(max-width:900px){.wrap{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .card h2{margin:0 0 10px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+  .stack > * + *{margin-top:12px}
+  label.f{display:block;font-size:13px;margin:8px 0 3px;font-weight:600}
+  .inl{display:grid;grid-template-columns:1fr 84px;gap:8px}
+  input,select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:var(--card);color:var(--ink)}
+  input:focus,select:focus{outline:2px solid #bcd0ff;border-color:var(--acc)}
+  .sub{font-size:12px;color:var(--mut);margin:4px 0 0}
+  button{padding:7px 12px;border:0;border-radius:6px;background:var(--acc);color:#fff;font:600 13px inherit;cursor:pointer}
+  button.ghost{background:transparent;color:var(--mut);border:1px solid var(--line);padding:2px 8px;font-weight:500}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+  .kv{background:var(--kv);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+  .kv .k{font-size:11.5px;color:var(--mut)}
+  .kv .v{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
+  .kv .n{font-size:11.5px;color:var(--mut)}
+  .kv.hl{border-color:var(--kvhlb);background:var(--kvhl)}
+  canvas{width:100%;display:block;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+  .legend{font-size:12px;color:var(--mut);margin-top:6px}
+  .badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:650;margin-right:6px}
+  .t-A{background:var(--okbg);color:var(--ok)} .t-B{background:var(--warnbg);color:var(--warn)} .t-C{background:var(--badbg);color:var(--bad)}
+  .warns{margin:10px 0 0;padding:0;list-style:none}
+  .warns li{background:var(--warnbg);color:var(--warn);border-radius:6px;padding:6px 10px;margin:5px 0;font-size:12.5px}
+  table.p{border-collapse:collapse;width:100%;font-size:13.5px}
+  table.p th,table.p td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  table.p th{width:150px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);font-weight:600}
+  table.p small{color:var(--mut)}
+  ul.refs{margin:0;padding-left:18px;font-size:13px} ul.refs li{margin:4px 0}
+  a{color:var(--acc)}
+  .cal{font-size:12.5px} .cal .pt{display:flex;justify-content:space-between;align-items:center;padding:2px 0}
+  .note{font-size:12.5px;color:var(--mut);margin:6px 0 0}
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1218; --card:#171b23; --ink:#e6e9ef; --mut:#98a1b3; --line:#2a303c;
+      --acc:#7aa2ff; --ok:#5ed0a4; --okbg:#10291f; --bad:#ff8f84; --badbg:#321816; --warn:#f0c15a; --warnbg:#33290f; --kv:#1b202a; --kvhl:#1a2540; --kvhlb:#34508f;
+    }
+    input,select{background:#12161d}
+    input:focus,select:focus{outline-color:#34508f}
+    button{color:#0f1218}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Resist Spin Curve and Process Recommender</h1>
+  <p>Pick a resist and sub-type, see its spin curve, enter a target thickness and get spin speed, bake, dose, develop and references. Confidence is shown for every curve: check it on a test wafer.</p>
+</header>
+<div class="wrap">
+  <div class="stack">
+    <div class="card">
+      <h2>Inputs</h2>
+      <label class="f" for="res">Resist</label><select id="res"></select>
+      <label class="f" for="sub">Sub-type / dilution</label><select id="sub"></select>
+      <label class="f" for="th">Target thickness</label>
+      <div class="inl"><input id="th" type="number" step="any" min="0"><select id="thu"><option>nm</option><option>µm</option></select></div>
+      <label class="f" for="int">Lamp intensity (optical resists)</label>
+      <div class="inl"><input id="int" type="number" step="any" min="0.1" value="10"><span class="sub" style="align-self:center">mW/cm²</span></div>
+      <button id="go" style="width:100%;margin-top:12px;padding:10px;font-size:14px">Get spin speed and process</button>
+      <p class="sub">Used to turn the dose (mJ/cm²) into an exposure time. Measure it at the wavelength and gap you use.</p>
+    </div>
+    <div class="card cal">
+      <h2>My measured points</h2>
+      <p class="sub" style="margin-top:0">Enter thicknesses you measured on your own spinner. One point rescales the curve; two or more refit it. Saved in this browser for this sub-type.</p>
+      <div class="inl" style="grid-template-columns:1fr 1fr auto;margin-top:8px"><input id="cr" type="number" placeholder="rpm"><input id="ct" type="number" step="any" placeholder="nm"><button id="cadd">Add</button></div>
+      <div id="clist" style="margin-top:6px"></div>
+    </div>
+  </div>
+  <div class="stack">
+    <div class="card" id="head"></div>
+    <div class="card"><h2>Spin curve</h2><canvas id="cv" height="340"></canvas><div class="legend" id="lg"></div></div>
+    <div class="card"><h2>Process recommendation</h2><div id="proc"></div><ul class="warns" id="warns"></ul></div>
+    <div class="card"><h2>References</h2><ul class="refs" id="refs"></ul>
+      <p class="note">PDFs you save in <code>tools/refs/</code> of the site repo (file names listed in <code>tools/refs/README.md</code>) get a "local PDF" link here automatically.</p></div>
+  </div>
+</div>
+<script>
+"use strict";
+/* ---------- data ---------- */
+const R = (t,u,f) => ({t,u,f});
+const pow = (t0, w0, b, ws) => ws.map(w => [w, +(t0*Math.pow(w0/w, b)).toFixed(1)]);
+const W6 = [1000,2000,3000,4000,5000,6000];
+
+const PMMA950_A4 = pow(150.45, 5000, 0.5, W6);              // Georgia Tech anchor, exponent 0.5
+const scale = (pts,k) => pts.map(([w,t]) => [w, +(t*k).toFixed(1)]);
+const PMMA950 = {
+  A2: [[1000,95],[2000,75],[3500,62],[4000,60]],
+  A4: PMMA950_A4,
+  A6: scale(PMMA950_A4, 2.25),
+  A8: scale(PMMA950_A4, 4)
+};
+
+const HSQ6 = [[1000,190],[2000,133.7],[3000,110.8],[4000,97.2],[5000,88.3]];
+const HSQ_SUBS = [
+  [2,'B','thin'],[4,'B','thin'],[6,'B','thin'],[10,'C','thick'],[16,'C','thick'],[20,'C','thick']
+].map(([c,tier,kind])=>({ id:'ds'+c, name:'DisChem H-SiQ '+c+'%', tier: c===6?'B':'C',
+  note: c===6 ? 'DisChem gives graphs only. Curve from published XR-1541 6% measurements (KTH, Cornell), which Yale found equivalent to H-SiQ at about 5–6%.'
+    : 'Estimate: the 6% curve scaled by (c/6)^1.1 (a typical concentration scaling for HSQ). DisChem lists '+kind+'-film curves only as graphs. Calibrate.',
+  pts: HSQ6.map(([w,t])=>[w,+(t*Math.pow(c/6,1.1)).toFixed(1)]) }));
+
+const DB = [
+ { id:'s1805', name:'S1805 (Shipley / Kayaku S1800)', kind:'optical', win:[3000,5500],
+   subs:[{ id:'s1805', name:'S1805', tier:'A', note:'Measured table (Penn Quattrone, Filmetrics, 60 s spin, 115 °C 60 s bake).',
+     pts:[[500,1287],[1000,914],[1500,742],[2000,644],[2500,569],[3000,524],[3500,490],[4000,459],[4500,438],[5000,420],[5500,409],[6000,399]] }],
+   refs:[R('Penn Singh Center: S1805 spin curve data (core.ac.uk)','https://core.ac.uk/download/76391488.pdf','S1805_spin_curve_Penn.pdf'),
+         R('Dow S1800 series technical data sheet','https://wp.optics.arizona.edu/osccleanroom/wp-content/uploads/sites/66/2025/10/Dow-S1800_TDS_Eng.pdf','S1800_TDS.pdf'),
+         R('Penn S1805 repository entry','https://repository.upenn.edu/scn_tooldata/1')],
+   proc:(t)=>({ rows:[
+     ['Substrate','Dehydrate, HMDS prime (vapour).'],
+     ['Spin','500 rpm 5 s spread, then <b>'+RPM+' rpm</b>, 30–60 s. Best uniformity 3500–5500 rpm.'],
+     ['Soft bake','115 °C, 60 s hotplate (100–115 °C range on datasheets).'],
+     ['Exposure',{dose:[45,100],txt:'g/h/i-line. ~45 mJ/cm² for a 0.5 µm film (TU Delft); ~100 mJ/cm² broadband (Dow). Run a dose array.'}],
+     ['PEB','Not required. Optional 110–115 °C 60 s to reduce standing waves.'],
+     ['Develop','MF-319 60 s (Penn); MF-321 30 s (TU Delft); CD-26 about 60 s.'],
+     ['Rinse / dry','DI water 30–60 s, N₂ dry.'],
+     ['Notes','Optimised for MF-319. As LOR top layer use ~4000 rpm 40 s, 110 °C 90 s, ~100 mJ/cm², CD-26 1 min.']] }) },
+
+ { id:'az4620', name:'AZ P4620 (thick positive)', kind:'optical', win:[1000,5000],
+   subs:[{ id:'p4620', name:'AZ P4620', tier:'C', note:'Points read from an unlabelled facility table, plus 12 µm at 2000 rpm (UBC). Films above 7 µm are not spun to equilibrium, so dispense, ramp and time matter. Verify on your spinner.',
+     pts:[[1000,15600],[2000,11400],[3500,8900],[4000,8300],[5000,7500]] }],
+   refs:[R('AZ P4000 series technical data sheet (Merck)','https://cores.research.asu.edu/sites/default/files/2019-10/tds_az_p4000_series.pdf','AZ_P4000_TDS.pdf'),
+         R('AZ P4620 data package (UCSB)','https://wiki.nanofab.ucsb.edu/w/images/a/a2/Az_p4620_photoresist_data_package.pdf','AZ_P4620_data_package.pdf'),
+         R('AZ P4620 12 µm process (UBC nanofab)','https://nanofab.ubc.ca/capabilities/processes/photolithography/az-4620-process/')],
+   proc:(t)=>{ const um=t/1000; let sb, w=[];
+     if(um<10) sb='100–110 °C, about 60–90 s hotplate (scale roughly 7 s per µm; confirm on a test piece).';
+     else if(um<13) sb='110 °C, 80 s hotplate, direct contact (TDS 12 µm). Oven alternative: 90 °C 12 min (UBC).';
+     else if(um<19) sb='110 °C, 180 s (15 µm) to 120 °C, 240 s (17 µm), hotplate.';
+     else { sb='Ramped bake, or double coat (e.g. 110 °C 80 s then 115 °C 180 s for 24 µm). 100 °C 500 s + 90 °C oven for 28 µm.'; w.push('Above ~20 µm use a multi-step or double-coat flow from the TDS.'); }
+     if(um>7) w.push('Films above 7 µm are not at spin equilibrium: spin time and acceleration change the result, so calibrate.');
+     return { warns:w, rows:[
+     ['Spin','Dispense, spread 300–500 rpm 3–5 s, then <b>'+RPM+' rpm</b> ~40 s, low acceleration (UBC used 425 rpm/s). TDS 20+ µm flow: 500 rpm 4 s, dispense, spread 300 rpm.'],
+     ['Soft bake',sb+' Use gap/proximity steps to avoid bubbles on thick films.'],
+     ['Rehydrate',um>4?'30–60 min in room air (40–45% RH). Needed for films above 4 µm.':'Not needed below 4 µm.'],
+     ['Exposure',{dose:[Math.round(um*50),Math.round(um*70)],txt:'Roughly 50–70 mJ/cm² per µm (≈800 mJ/cm² at 12 µm; ≈1600 at 24 µm; 630 at 17 µm on a PLA-501F). Broadband g/h/i.'}],
+     ['Develop','AZ 400K 1:3 (above 12 µm) or 1:4, immersion 300 s for 7–15 µm, 23 °C. Or AZ 300 MIF, ~200 s spray at 12 µm.'],
+     ['Rinse / dry','DI water, N₂ dry.'],
+     ['Strip','AZ 400T, or acetone/IPA.']] }; } },
+
+ { id:'su8-2007', name:'SU-8 2007', kind:'optical', win:[1000,4000],
+   subs:[{ id:'su8-2007', name:'SU-8 2007', tier:'B', note:'Digitised from the NANYTE copy of the Kayaku curve (about ±10%).',
+     pts:[[1000,12000],[1500,10000],[2000,8300],[2500,7400],[3000,6900],[3500,6700]] }],
+   refs:[R('Kayaku SU-8 2000, 2000.5–2015 data sheet','https://kayakuam.com/wp-content/uploads/2020/08/KAM-SU-8-2000-2000.5-2015-Datasheet-8.13.20-final.pdf','SU-8_2000.5-2015_TDS.pdf'),
+         R('NANYTE SU-8 2007 recipe and spin curve','https://nanyte.com/photoresists/su-8-2007')],
+   proc:(t)=>su8proc(t,'2007') },
+
+ { id:'su8-2025', name:'SU-8 2025', kind:'optical', win:[1000,4000],
+   subs:[{ id:'su8-2025', name:'SU-8 2025', tier:'C', note:'The datasheet curve is a figure only. These points are an estimate anchored on about 25 µm at 3000 rpm (naming convention) with a typical SU-8 exponent. Check with a profilometer.',
+     pts:[[1000,67000],[2000,36000],[3000,25000],[4000,19300],[5000,16000]] }],
+   refs:[R('Kayaku SU-8 2000, 2025–2075 data sheet','https://kayakuam.com/wp-content/uploads/2020/06/KAM-SU-8-2000-2025-2075-Datasheet-5.28.pdf','SU-8_2025-2075_TDS.pdf'),
+         R('Kayaku SU-8 2-25 data sheet (UC Merced mirror)','https://scif.ucmerced.edu/sites/scif.ucmerced.edu/files/page/documents/kam-su-8-2-25-datasheet-9.3.20-final.pdf')],
+   proc:(t)=>su8proc(t,'2025') },
+
+ { id:'lor', name:'LOR lift-off resist', kind:'under', win:[2500,4500],
+   subs:[{ id:'lor3a', name:'LOR 3A', tier:'B', note:'UMich LNF values (0.6 µm at 1000 rpm, 0.3 µm at 4000 rpm), exponent 0.5.', pts:pow(600,1000,0.5,W6) },
+         { id:'lor5a', name:'LOR 5A', tier:'B', note:'UMich LNF values (1.0 µm at 1000 rpm, 0.5 µm at 4000 rpm), exponent 0.5.', pts:pow(1000,1000,0.5,W6) },
+         { id:'lor10b', name:'LOR 10B (and 10A)', tier:'B', note:'UMich LNF values (1.8 µm at 1000 rpm, 0.9 µm at 4000 rpm), exponent 0.5.', pts:pow(1800,1000,0.5,W6) }],
+   refs:[R('LOR and PMGI data sheet (Kayaku, Penn copy)','https://www.seas.upenn.edu/~nanosop/documents/LOR_Data_Sheet.pdf','LOR_Data_Sheet.pdf'),
+         R('LOR data package (Aggiefab)','https://aggiefab.tamu.edu/wp-content/uploads/2025/06/LOR-data-package-.pdf'),
+         R('LOR 10B spec sheet (Utah)','https://www.nanofab.utah.edu/wp-content/uploads/2022/10/Positive-Lift-Off-Resist-LOR10B-Spec-Sheet-2.pdf','LOR10B_spec_sheet.pdf'),
+         R('UMich LNF lift-off resist page','https://lnf-wiki.eecs.umich.edu/wiki/Lift-off_resist'),
+         R('Utah LOR 10B / S1813 procedure','https://www.nanofab.utah.edu/wp-content/uploads/2022/12/LOR10B-S1813-Procedure.pdf')],
+   proc:(t,s)=>{ const um=t/1000, is3=s.id==='lor3a';
+     return { warns:[], rows:[
+     ['Substrate','Dehydration bake 110–200 °C, 1–5 min. HMDS is not needed for LOR.'],
+     ['Spin','Dispense, then <b>'+RPM+' rpm</b>, 45 s, ramp 2000–10000 rpm/s. Best uniformity 2500–4500 rpm.'],
+     ['Soft bake',(is3?'185 °C, 5 min (UMN LOR 3A). ':'')+'Range 170–200 °C, 190 °C typical, 5 min hotplate. Higher bake gives slower undercut.'],
+     ['Metal limit','Film ≥ 1.2–1.5× the metal: up to <b>'+(um/1.5).toFixed(2)+' µm</b> metal at 1.5× ('+(um/1.2).toFixed(2)+' µm at 1.2×). Keep film < ⅓ of the smallest gap ('+(um*3).toFixed(1)+' µm).'],
+     ['Imaging layer',is3?'S1805 or S1813 on top. Example: S1813 3000 rpm 30 s, 115 °C 120 s.':'S1813 on top. Example (Utah): 3000 rpm 45 s, 110 °C 1 min, ~105 mJ/cm² (15 s at 7 mW/cm²).'],
+     ['Develop','CD-26 (LOR 3A: 40 s at UMN), MF-319, or AZ 300 MIF (LOR 10B: 30 s). Undercut grows with develop time; check on a test piece.'],
+     ['Rinse / dry','DI water 1–2 min, N₂ dry.'],
+     ['Lift-off','Remover PG (double bath), then IPA, then water. Acetone alone does not dissolve LOR.']] }; } },
+
+ { id:'zep', name:'ZEP520A', kind:'ebeam', win:[2000,6000],
+   subs:[{ id:'zep-0', name:'ZEP520A undiluted', tier:'A', note:'Measured table (Penn, 60 s, 180 °C 90 s). DTU data agree within a few %.', pts:[[1000,730],[1500,599],[2000,523],[3000,428],[4000,371],[5000,332],[6000,305]] },
+         { id:'zep-11', name:'ZEP520A : anisole 1:1', tier:'A', note:'Measured table (Penn, by weight).', pts:[[1000,225],[1500,186],[2000,163],[3000,133],[4000,116],[5000,104],[6000,96]] },
+         { id:'zep-12', name:'ZEP520A : anisole 1:2', tier:'A', note:'Measured table (Penn, by weight).', pts:[[1000,128],[1500,106],[2000,92],[3000,75],[4000,64],[5000,56],[6000,53]] }],
+   refs:[R('Penn: ZEP520A spin curves and dilution','https://core.ac.uk/download/129586418.pdf','ZEP520A_spin_curves_Penn.pdf'),
+         R('ZEON ZEP520A data sheet','https://apps.mnc.umn.edu/archive/ebpgwiki/rsrc/EBPG/Datasheets/ZEP520A_Datasheet.PDF','ZEP520A_datasheet.pdf'),
+         R('DTU ZEP520A spin curve','https://labadviser.nanolab.dtu.dk/images/f/fa/Spin_curve_ZEP520A.pdf'),
+         R('Georgia Tech ZEP520A process','https://nanolithography.gatech.edu/zep520a.html'),
+         R('Penn ZEP520A contrast curves (dose)','https://repository.upenn.edu/scn_protocols/33')],
+   proc:(t)=>({ warns:[], rows:[
+     ['Spin','<b>'+RPM+' rpm</b>, 60 s, 1000 rpm/s. HMDS prime if adhesion is poor.'],
+     ['Soft bake','180 °C, 90–120 s hotplate (datasheet 170–200 °C, 2–5 min).'],
+     ['Exposure','EBL base dose ≈ 200 µC/cm² for large features (Georgia Tech); 200–300 µC/cm² at higher kV (Cornell). Run a dose array; see the Elionix EBL Dose Setting tool for dose time.'],
+     ['Develop','ZED-N50 (n-amyl acetate), 20–25 °C, 60–120 s immersion (datasheet 60–360 s).'],
+     ['Rinse / dry','MIBK 30 s then IPA 30 s, or ZMD-B 10–60 s. N₂ dry.'],
+     ['Post bake','Not normally required.'],
+     ['Strip','ZDMAC, or O₂ plasma.']] }) },
+
+ { id:'hsq', name:'HSQ (DisChem H-SiQ)', kind:'ebeam', win:[1000,6000],
+   subs:HSQ_SUBS,
+   refs:[R('DisChem H-SiQ data sheet (T2112, 2%–20%)','https://discheminc.com/wp-content/uploads/2024/12/HSiQT2112.pdf','HSiQ_T2112.pdf'),
+         R('DisChem H-SiQ data sheet (T2601)','https://discheminc.com/wp-content/uploads/2026/03/HSiQT2601.pdf','HSiQ_T2601.pdf'),
+         R('Yale: Dow vs DisChem HSQ (curve equivalence)','https://nano.yale.edu/sites/default/files/dow_vs_dischem_hsq.pdf','Yale_Dow_vs_DisChem_HSQ.pdf'),
+         R('MIT.nano HSQ spin curves (2/4/6%)','https://nanousers.mit.edu/ebl/resists')],
+   proc:(t,s)=>{ const thick=+s.id.slice(2)>=10; return { warns:['DisChem publishes spin curves as graphs only. This curve is an estimate: calibrate with your own points.'].concat(thick?['Thick-film H-SiQ (10–20%) is rarely used for fine features; expect much higher dose and charging.']:[]), rows:[
+     ['Spin','Dispense through a 0.22/0.45 µm filter, 1 s ramp, <b>'+RPM+' rpm</b> for 60 s (datasheet range 1000–6000 rpm). Store refrigerated.'],
+     ['Soft bake','120 °C, 2 min after spin (high contrast and sensitivity). Unbaked films need 30–40% more dose (Yale).'],
+     ['Exposure','EBL. Features < 100 nm need ≥ 400 µC/cm² on an 80 nm film at 30 kV (DisChem). Contrast curve spans 0–350 µC/cm². Run a dose array.'],
+     ['Develop','MF-319 (TMAH) 90 s, or your preferred HSQ developer (TMAH or NaOH/NaCl). High contrast option: 25% TMAH, 30 s at 40–50 °C.'],
+     ['Rinse / dry','Deionised water 60 s, N₂ dry.'],
+     ['Notes','Ages with time and humidity. Strip with BOE or HF. CF₄ etch ≈ 33 nm/min (DisChem).']] }; } },
+
+ { id:'pmma', name:'PMMA (495K and 950K)', kind:'ebeam', win:[1500,6000],
+   subs:[
+     { id:'p950a2', name:'PMMA 950K A2', tier:'B', note:'Facility table: 95 nm at 1000 rpm to 60 nm at 4000 rpm; Alberta saw 71 nm at 4000 rpm. Expect about ±15%.', pts:PMMA950.A2 },
+     { id:'p950a4', name:'PMMA 950K A4', tier:'B', note:'One measured anchor (Georgia Tech 150.5 nm at 5000 rpm, 60 s) with exponent 0.5.', pts:PMMA950.A4 },
+     { id:'p950a6', name:'PMMA 950K A6', tier:'C', note:'Estimate: A4 curve scaled by (6/4)² concentration dependence. Calibrate.', pts:PMMA950.A6 },
+     { id:'p950a8', name:'PMMA 950K A8', tier:'C', note:'Estimate: A4 curve scaled by (8/4)². MIT.nano reports poor results at 6000 rpm. Calibrate.', pts:PMMA950.A8 },
+     { id:'p495a2', name:'PMMA 495K A2', tier:'C', note:'Estimate: 950K A2 × 0.76 (Alberta: 54 nm 495 vs 71 nm 950 at 4000 rpm).', pts:scale(PMMA950.A2,0.76) },
+     { id:'p495a4', name:'PMMA 495K A4', tier:'C', note:'Estimate: 950K A4 × 0.76. Calibrate.', pts:scale(PMMA950.A4,0.76) },
+     { id:'p495a6', name:'PMMA 495K A6', tier:'C', note:'Estimate: 950K A6 × 0.76. Calibrate.', pts:scale(PMMA950.A6,0.76) },
+     { id:'p495a8', name:'PMMA 495K A8', tier:'C', note:'Estimate: 950K A8 × 0.76. Calibrate.', pts:scale(PMMA950.A8,0.76) }],
+   refs:[R('Kayaku PMMA data sheet','https://kayakuam.com/wp-content/uploads/2020/07/KAM-PMMA-TDS.4.12.21.pdf','PMMA_TDS.pdf'),
+         R('MicroChem PMMA and copolymer (EL) data sheet','https://www.mri.psu.edu/sites/default/files/docs/LithoDataSheets/MicroChem_EL_11_DataSheet.pdf','PMMA_copolymer_datasheet.pdf'),
+         R('UW WNF PMMA process and spin data','https://ebeam.wnf.uw.edu/ebeamweb/process/process/pmma.html'),
+         R('MIT.nano EBL resist spin curves','https://nanousers.mit.edu/ebl/resists'),
+         R('Alberta Raith150 Two standard recipes','https://confluence.nanofab.ualberta.ca/display/EQ/RAITH150+TWO+EBL+System+-+standard+recipes'),
+         R('Penn PMMA A2 and A4 spin curves','https://repository.upenn.edu/scn_protocols/34')],
+   proc:(t,s)=>{ const lo=s.id.startsWith('p495'); return { warns:[t<40?'Very thin PMMA (<40 nm) is hard to hit; datasheet values below 1 µm are known to be inaccurate.':''].filter(Boolean), rows:[
+     ['Spin','Dispense, spread 500 rpm 5 s, then <b>'+RPM+' rpm</b>, 45–60 s, high acceleration (≈2000 rpm/s).'],
+     ['Soft bake','180 °C, 60–90 s hotplate (up to 5 min in some labs). Copolymer layers: 150 °C.'],
+     ['Exposure','EBL. Datasheet 50–500 µC/cm² at 20–50 kV; GT base dose 338 µC/cm²; UW 250–750 µC/cm². '+(lo?'495K is more sensitive than 950K.':'')],
+     ['Develop','MIBK:IPA 1:3 for resolution (60–90 s) or 1:1 for sensitivity (30–90 s), 21 °C immersion.'],
+     ['Rinse / dry','IPA 15–30 s, N₂ dry. Optional post bake 100 °C 60–90 s.'],
+     ['Bilayer','For lift-off: 495K (or copolymer EL8) bottom and 950K A4 top, 3000 rpm each; develop MIBK:IPA 1:1 60 s.'],
+     ['Strip','Remover PG, acetone, or O₂ plasma. PMMA flows above 125 °C.']] }; } }
+];
+
+/* SU-8 2000 bake/exposure/develop table by thickness (Kayaku 2000 series data sheets) */
+function su8proc(t, kind){
+  const um=t/1000;
+  const B=[[2,'1 min','1–2 min',[60,100],'1 min'],[5,'2 min','2–3 min',[90,105],'1 min'],[15,'2–3 min','3–4 min',[110,140],'2–3 min'],
+           [25,'3–4 min','4–5 min',[140,150],'3–4 min'],[40,'0–3 min @65 °C + 5–6 min @95 °C','1 min @65 °C + 5–6 min @95 °C',[150,160],'4–5 min'],
+           [80,'0–3 min @65 °C + 6–9 min @95 °C','1–2 min @65 °C + 6–7 min @95 °C',[150,215],'5–7 min']];
+  const b=B.find(x=>um<=x[0])||B[B.length-1];
+  const w=[];
+  if(um>80) w.push('Above 80 µm needs a thicker SU-8 (2050/2075) per the datasheet.');
+  if(kind==='2007' && um>15) w.push('SU-8 2007 reaches about 6–12 µm; use SU-8 2015 or 2025 for thicker films.');
+  const simple=b[0]<=25;
+  return { warns:w, rows:[
+    ['Substrate','Clean and dehydrate: 200 °C 5 min. Cool before coating.'],
+    ['Spin','1 ml per inch of substrate. 500 rpm 5–10 s at 100 rpm/s, then <b>'+RPM+' rpm</b> 30 s at 300 rpm/s.'],
+    ['Soft bake',(simple?'95 °C hotplate, '+b[1]:b[1])+'. Level hotplate. Thick films: ramp from 65 °C to limit cracking.'],
+    ['Exposure',{dose:b[3],txt:'i-line 365 nm. Datasheet for this thickness. Glass, Pyrex, ITO ×1.5; Au, Al, Ni, Cu, Ti ×1.5–2.'}],
+    ['PEB',(simple?'95 °C, '+b[2]:b[2])+'. A faint image should appear in the film within seconds.'],
+    ['Develop','Kayaku SU-8 developer (PGMEA), '+b[4]+' with agitation. Fresh developer ~10 s then IPA.'],
+    ['Rinse / dry','IPA, N₂ dry. White film means under-development: re-develop.'],
+    ['Hard bake','Optional 150–250 °C, 5–30 min.']] };
+}
+
+/* ---------- state / helpers ---------- */
+let RPM = 0;
+const $ = id => document.getElementById(id);
+const DARK = matchMedia('(prefers-color-scheme: dark)');
+const PAL = () => DARK.matches
+  ? {bg:'#171b23',ink:'#e6e9ef',mut:'#98a1b3',grid:'#2a303c',acc:'#7aa2ff',ok:'#5ed0a4',bad:'#ff8f84',amber:'#f0c15a'}
+  : {bg:'#ffffff',ink:'#1c2230',mut:'#667085',grid:'#e6e9f0',acc:'#2457d6',ok:'#13795b',bad:'#b42318',amber:'#9a6700'};
+const LS='fabtracker.spincal.';
+const loadCal = k => { try{ return JSON.parse(localStorage.getItem(LS+k)||'[]'); }catch(e){ return []; } };
+const saveCal = (k,v) => { try{ localStorage.setItem(LS+k, JSON.stringify(v)); }catch(e){} };
+
+function curveOf(sub, cal){
+  const P = sub.pts.slice().sort((a,b)=>a[0]-b[0]).map(([w,t])=>[Math.log(w),Math.log(t)]);
+  const n=P.length;
+  const seg = (x) => { let i=0; while(i<n-2 && x>P[i+1][0]) i++; return i; };
+  let f = w => { const x=Math.log(w), i=seg(x), [x0,y0]=P[i],[x1,y1]=P[i+1]; return Math.exp(y0+(y1-y0)*(x-x0)/(x1-x0)); };
+  let g = t => { const y=Math.log(t); let i=0; while(i<n-2 && y<P[i+1][1]) i++; const [x0,y0]=P[i],[x1,y1]=P[i+1]; return Math.exp(x0+(x1-x0)*(y-y0)/(y1-y0)); };
+  const base = {f,g}; let mode='datasheet';
+  if(cal.length===1){ const k=cal[0][1]/f(cal[0][0]); base.f=w=>f(w)*k; base.g=t=>g(t/k); mode='scaled by 1 point'; }
+  else if(cal.length>=2){
+    const xs=cal.map(c=>Math.log(c[0])), ys=cal.map(c=>Math.log(c[1])), m=xs.length;
+    const mx=xs.reduce((a,b)=>a+b)/m, my=ys.reduce((a,b)=>a+b)/m;
+    let sxx=0,sxy=0; xs.forEach((x,i)=>{sxx+=(x-mx)**2; sxy+=(x-mx)*(ys[i]-my);});
+    const s = sxx>0 ? sxy/sxx : -0.5, a=my-s*mx;
+    base.f=w=>Math.exp(a+s*Math.log(w)); base.g=t=>Math.exp((Math.log(t)-a)/s); mode='refit to '+m+' points (exponent '+(-s).toFixed(2)+')';
+  }
+  const ws=P.map(p=>Math.exp(p[0]));
+  return {f:base.f, g:base.g, mode, lo:ws[0], hi:ws[n-1]};
+}
+
+const fmtT = nm => nm>=1000 ? (nm/1000).toFixed(nm>=10000?1:2)+' µm' : nm.toFixed(nm<100?1:0)+' nm';
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- UI ---------- */
+const resSel=$('res'), subSel=$('sub');
+DB.forEach(r=>resSel.add(new Option(r.name,r.id)));
+function fillSubs(){ const r=DB.find(x=>x.id===resSel.value); subSel.innerHTML=''; r.subs.forEach(s=>subSel.add(new Option(s.name,s.id))); }
+const cur = () => { const r=DB.find(x=>x.id===resSel.value); return {r, s:r.subs.find(x=>x.id===subSel.value)||r.subs[0]}; };
+const defaultTh = (r,s) => { const c=curveOf(s,[]); const w=Math.min(Math.max(3000,c.lo),c.hi); return c.f(w); };
+
+function setDefault(){ const {r,s}=cur(); const t=defaultTh(r,s); if(t>=1000){ $('thu').value='µm'; $('th').value=+(t/1000).toFixed(2);} else { $('thu').value='nm'; $('th').value=Math.round(t); } }
+resSel.onchange=()=>{ fillSubs(); setDefault(); run(); };
+subSel.onchange=()=>{ setDefault(); run(); };
+$('go').onclick=()=>run();
+['th','int'].forEach(i=>$(i).addEventListener('keydown',e=>{ if(e.key==='Enter') run(); }));
+$('cadd').onclick=()=>{ const w=+$('cr').value, t=+$('ct').value; if(!(w>0&&t>0)) return; const {r,s}=cur(); const k=r.id+'.'+s.id; const c=loadCal(k); c.push([w,t]); saveCal(k,c); $('cr').value=''; $('ct').value=''; run(); };
+
+function targetNm(){ const v=+$('th').value; return $('thu').value==='µm' ? v*1000 : v; }
+
+function run(){
+  const {r,s}=cur(); const k=r.id+'.'+s.id; const cal=loadCal(k);
+  const C=curveOf(s,cal); const t=targetNm();
+  const ok = t>0 && isFinite(t);
+  RPM = ok ? Math.round(C.g(t)/10)*10 : 0;
+  const warns=[];
+  // header
+  const tierTxt={A:'Measured table',B:'Fitted to published points',C:'Estimate, verify'}[s.tier];
+  let h='<span class="badge t-'+s.tier+'">Confidence '+s.tier+'</span><b>'+esc(s.name)+'</b> <span class="sub">'+tierTxt+(C.mode!=='datasheet'?' · your curve: '+C.mode:'')+'</span><p class="sub" style="margin:6px 0 10px">'+esc(s.note)+'</p>';
+  if(ok){
+    const sp = Math.round(C.f(Math.max(RPM,1)));
+    h+='<div class="grid"><div class="kv hl"><div class="k">Spin speed for '+fmtT(t)+'</div><div class="v">'+RPM+' rpm</div><div class="n">expected '+fmtT(C.f(RPM))+'</div></div>'+
+       '<div class="kv"><div class="k">At 3000 rpm</div><div class="v">'+fmtT(C.f(3000))+'</div><div class="n">reference point</div></div>'+
+       '<div class="kv"><div class="k">Curve range</div><div class="v">'+Math.round(C.lo)+'–'+Math.round(C.hi)+' rpm</div><div class="n">outside this is extrapolated</div></div></div>';
+    if(RPM<C.lo*0.97 || RPM>C.hi*1.03) warns.push('Target needs '+RPM+' rpm, outside the sourced range ('+Math.round(C.lo)+'–'+Math.round(C.hi)+' rpm). The speed is extrapolated.');
+    if(RPM<r.win[0]||RPM>r.win[1]) warns.push('Recommended working window for this resist is about '+r.win[0]+'–'+r.win[1]+' rpm (best uniformity). Consider another sub-type or dilution.');
+    if(RPM>8000||RPM<300) warns.push('Spin speed is outside what most spinners and curves cover; pick another sub-type.');
+    // alternatives
+    const alts=r.subs.filter(x=>x.id!==s.id).map(x=>{ const c=curveOf(x,loadCal(r.id+'.'+x.id)); return {n:x.name,w:Math.round(c.g(t)/10)*10}; }).filter(a=>a.w>=r.win[0]&&a.w<=r.win[1]);
+    if(alts.length && (RPM<r.win[0]||RPM>r.win[1])) warns.push('Sub-types that reach '+fmtT(t)+' inside the window: '+alts.map(a=>a.n+' at '+a.w+' rpm').join('; ')+'.');
+  } else h+='<p class="sub">Enter a target thickness.</p>';
+  $('head').innerHTML=h;
+  // process
+  if(ok){
+    const p=r.proc(t,s); (p.warns||[]).forEach(w=>warns.push(w));
+    const I=+$('int').value||10;
+    $('proc').innerHTML='<table class="p">'+p.rows.map(([a,b])=>{
+      if(b&&typeof b==='object'){ const d=b.dose; const tm=d.map(x=>(x/I)).map(x=>x<10?x.toFixed(1):x.toFixed(0));
+        b='<b>'+d[0]+(d[1]!==d[0]?'–'+d[1]:'')+' mJ/cm²</b> → <b>'+tm[0]+(d[1]!==d[0]?'–'+tm[1]:'')+' s</b> at '+I+' mW/cm². <small>'+esc(b.txt)+'</small>'; }
+      return '<tr><th>'+a+'</th><td>'+b+'</td></tr>'; }).join('')+'</table>';
+  } else $('proc').innerHTML='';
+  $('warns').innerHTML=warns.map(w=>'<li>'+esc(w)+'</li>').join('');
+  // refs
+  $('refs').innerHTML=r.refs.map((x,i)=>'<li><a href="'+x.u+'" target="_blank" rel="noopener">'+esc(x.t)+'</a>'+(x.f?' <span class="loc" data-f="'+x.f+'"></span>':'')+'</li>').join('');
+  if(location.protocol.startsWith('http')) document.querySelectorAll('.loc').forEach(el=>{ const f=el.dataset.f; fetch('refs/'+f,{method:'HEAD'}).then(res=>{ if(res.ok) el.innerHTML='· <a href="refs/'+f+'" target="_blank">local PDF</a>'; }).catch(()=>{}); });
+  // cal list
+  $('clist').innerHTML=cal.map((c,i)=>'<div class="pt"><span>'+c[0]+' rpm → '+c[1]+' nm</span><button class="ghost" data-i="'+i+'">remove</button></div>').join('');
+  $('clist').querySelectorAll('button').forEach(b=>b.onclick=()=>{ const c=loadCal(k); c.splice(+b.dataset.i,1); saveCal(k,c); run(); });
+  draw(r,s,C,cal,ok?t:null);
+}
+
+/* ---------- plot ---------- */
+function draw(r,s,C,cal,t){
+  const cv=$('cv'), dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=340;
+  cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.scale(dpr,dpr);
+  const P=PAL(); g.fillStyle=P.bg; g.fillRect(0,0,W,H);
+  const x0=58,x1=W-14,y0=H-38,y1=14;
+  const wmin=500, wmax=Math.max(6500,C.hi+500);
+  const ws=[]; for(let w=wmin;w<=wmax;w+=50) ws.push(w);
+  const base=curveOf(s,[]);
+  let tmax=Math.max(...ws.map(w=>C.f(w)),...ws.map(w=>base.f(w)));
+  tmax=Math.min(tmax, Math.max(C.f(1000), base.f(1000))*1.1);
+  const unitUm = tmax>=2000, div=unitUm?1000:1;
+  const nice=(v)=>{ const e=Math.pow(10,Math.floor(Math.log10(v))); const m=v/e; return (m<=1?1:m<=2?2:m<=5?5:10)*e; };
+  const ymax=nice(tmax/div)*div;
+  const X=w=>x0+(w-wmin)/(wmax-wmin)*(x1-x0), Y=t_=>y0-(Math.min(t_,ymax)/ymax)*(y0-y1);
+  g.font='12px system-ui'; g.lineWidth=1; g.strokeStyle=P.grid; g.fillStyle=P.mut;
+  const yt=5; for(let i=0;i<=yt;i++){ const v=ymax*i/yt, y=Y(v); g.beginPath(); g.moveTo(x0,y); g.lineTo(x1,y); g.stroke(); g.textAlign='right'; g.fillText((v/div).toFixed(unitUm?1:0)+(i===yt?(unitUm?' µm':' nm'):''),x0-6,y+4); }
+  for(let w=1000;w<=wmax;w+=1000){ const x=X(w); g.beginPath(); g.moveTo(x,y1); g.lineTo(x,y0); g.stroke(); g.textAlign='center'; g.fillText(w,x,y0+16); }
+  g.textAlign='center'; g.fillText('spin speed, rpm',(x0+x1)/2,H-6);
+  const line=(fn,col,dash,from,to,lw)=>{ g.beginPath(); g.setLineDash(dash); g.strokeStyle=col; g.lineWidth=lw; let st=false; ws.forEach(w=>{ if(w<from||w>to) return; const y=Y(fn(w)); if(!st){g.moveTo(X(w),y);st=true;} else g.lineTo(X(w),y); }); g.stroke(); g.setLineDash([]); };
+  if(cal.length){ line(base.f,P.mut,[5,4],wmin,wmax,1.5); line(C.f,P.acc,[],wmin,wmax,2.5); }
+  else { line(C.f,P.acc,[5,4],wmin,C.lo,2); line(C.f,P.acc,[5,4],C.hi,wmax,2); line(C.f,P.acc,[],C.lo,C.hi,2.5); }
+  // source points
+  g.fillStyle=P.bg; g.strokeStyle=P.acc; g.lineWidth=1.5;
+  s.pts.forEach(([w,tt])=>{ if(tt>ymax) return; g.beginPath(); g.arc(X(w),Y(tt),3.5,0,7); g.fill(); g.stroke(); });
+  cal.forEach(([w,tt])=>{ g.fillStyle=P.ok; g.beginPath(); g.arc(X(w),Y(tt),4.5,0,7); g.fill(); });
+  // operating point
+  if(t && RPM){ const x=X(RPM), y=Y(t); g.strokeStyle=P.bad; g.lineWidth=1; g.setLineDash([4,4]);
+    g.beginPath(); g.moveTo(x,y0); g.lineTo(x,y); g.lineTo(x0,y); g.stroke(); g.setLineDash([]);
+    g.fillStyle=P.bad; g.beginPath(); g.arc(x,y,5,0,7); g.fill();
+    g.fillStyle=P.ink; g.textAlign=x>x1-80?'right':'left'; g.fillText(RPM+' rpm, '+fmtT(t), x+(x>x1-80?-9:9), Math.max(y-9,y1+12)); }
+  $('lg').textContent = (cal.length ? 'Solid blue: your calibrated curve · grey dashed: datasheet-based curve · green dots: your points · ' : 'Hollow dots: source data points · dashed: extrapolated · ')+'red: your target.';
+}
+DARK.addEventListener('change',()=>run());
+addEventListener('resize',()=>run());
+fillSubs(); setDefault(); run();
+</script>
+</body>
+</html>
