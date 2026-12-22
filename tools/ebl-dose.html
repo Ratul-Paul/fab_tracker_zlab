@@ -113,6 +113,13 @@
 </header>
 
 <div class="wrap">
+  <div class="stack">
+  <div class="card" id="savedCard">
+    <h2>Saved settings</h2>
+    <div style="display:flex;gap:6px"><input id="svName" type="text" placeholder="Name, e.g. 100 nm lines, 60 µm" style="flex:1"><button id="svBtn" style="width:auto;margin:0;padding:6px 12px;font-size:13px">Save</button></div>
+    <div class="sub" id="svWhere"></div>
+    <div id="svList" style="margin-top:6px"></div>
+  </div>
   <!-- INPUTS -->
   <div class="card">
     <h2>Inputs</h2>
@@ -154,6 +161,7 @@
     <div class="row"><label for="nf">Number of fields</label><input id="nf" type="number" step="1" value="1"><span class="u"></span></div>
 
     <button id="go">Execute</button>
+  </div>
   </div>
 
   <!-- RESULTS -->
@@ -1034,6 +1042,50 @@ $("apply").addEventListener("click", () => {
   run();
 });
 $("go").addEventListener("click", () => run());
+
+/* ---------- saved settings (shared via the data repo when embedded in the tracker, otherwise this browser) ---------- */
+const SV_IDS = ["dots","field","pf","ps","dose","fLo","fHi","cur","curU","rough","mtk","tol","avail","ap","tmin","res","tmax","frac","tchg","nf","mode","mpf","mps","mcur","mcurU","map"];
+const SV_KEY = "ebl-dose-settings";
+const svStore = (() => {
+  try { const T = window.parent !== window && window.parent.FabTools; if (T && T.ready()) return {shared:true, who:T.user(), load:()=>T.load(SV_KEY), update:f=>T.update(SV_KEY,f)}; } catch(e){}
+  const LK = "fabtracker.local."+SV_KEY, rd = () => { try { return JSON.parse(localStorage.getItem(LK)||"[]"); } catch(e){ return []; } };
+  return {shared:false, who:"", load:async()=>rd(), update:async f=>{ const n=f(rd()); try{ localStorage.setItem(LK, JSON.stringify(n)); }catch(e){} return n; }};
+})();
+let svItems = [];
+const svEsc = t => String(t).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function svRender(msg){
+  $("svWhere").textContent = msg || (svStore.shared ? "Saved in the shared data repo, visible to everyone in the group." : "Saved in this browser only (open the tool from the tracker to share).");
+  if (!svItems.length){ $("svList").innerHTML = '<div class="sub">Nothing saved yet.</div>'; return; }
+  $("svList").innerHTML = svItems.slice().sort((a,b)=>b.at-a.at).map(it => {
+    const v = it.v||{}, d = new Date(it.at).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
+    return `<div class="svit" style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin:6px 0">
+      <div style="display:flex;justify-content:space-between;gap:6px;align-items:center"><b style="word-break:break-word">${svEsc(it.name)}</b>
+        <span style="white-space:nowrap"><button data-sv="load" data-id="${it.id}" style="width:auto;margin:0;padding:3px 9px;font-size:12px">Load</button> <button data-sv="del" data-id="${it.id}" style="width:auto;margin:0;padding:3px 8px;font-size:12px;background:transparent;color:var(--bad);border:1px solid var(--line)">&times;</button></span></div>
+      <div class="sub" style="margin:2px 0 0">${v.dose} µC/cm² · ${v.pf}/${v.ps} dots · ${v.cur} ${v.curU==="1e-12"?"pA":"nA"} · ${v.ap} µm${v.cmpOn?" · +manual":""}</div>
+      <div class="sub" style="margin:0">${it.by?svEsc(it.by)+" · ":""}${d}</div></div>`; }).join("");
+}
+async function svRefresh(){ try { svItems = await svStore.load(); svRender(); } catch(e){ svRender("Couldn’t read saved settings: "+(e.detail||e.message)); } }
+$("svBtn").addEventListener("click", async () => {
+  const name = $("svName").value.trim(); if (!name){ $("svName").focus(); return; }
+  const v = {}; SV_IDS.forEach(i => v[i] = $(i).value); v.cmpOn = $("cmpOn").checked;
+  const it = {id:"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), name, by:svStore.who, at:Date.now(), v};
+  $("svBtn").disabled = true; svRender("Saving…");
+  try { svItems = await svStore.update(items => items.concat([it])); $("svName").value = ""; svRender(); }
+  catch(e){ svRender("Couldn’t save: "+(e.detail||e.message)); }
+  $("svBtn").disabled = false;
+});
+$("svList").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-sv]"); if (!b) return;
+  const id = b.dataset.id, it = svItems.find(x=>x.id===id); if (!it) return;
+  if (b.dataset.sv === "load"){
+    SV_IDS.forEach(i => { if (it.v[i] !== undefined) $(i).value = it.v[i]; });
+    $("cmpOn").checked = !!it.v.cmpOn; lastCurU = parseFloat($("curU").value); run();
+  } else if (confirm(`Delete saved setting "${it.name}"?`)){
+    svRender("Deleting…");
+    try { svItems = await svStore.update(items => items.filter(x=>x.id!==id)); svRender(); } catch(er){ svRender("Couldn’t delete: "+(er.detail||er.message)); }
+  }
+});
+svRefresh();
 document.querySelectorAll("input,select").forEach(el => el.addEventListener("keydown", e => { if (e.key==="Enter") run(); }));
 run();
 </script>

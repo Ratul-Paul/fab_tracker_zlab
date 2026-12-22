@@ -2,7 +2,7 @@
 'use strict';
 
 const CFG = window.FAB_CONFIG || {};
-const BUILD = '2026-12-22-2';
+const BUILD = '2026-12-22-3';
 const LS_KEY = 'fabtracker.v1';
 const MAX_UPLOAD = 25 * 1024 * 1024;
 const SYNC_MS = 30000;
@@ -537,6 +537,22 @@ async function editPresets(fn){
     }
   }
 }
+/* Small shared store for Tools modules (they run in same-origin iframes and call window.parent.FabTools). Files: <dataDir>/tools/<name>.json = {items:[...]} */
+window.FabTools = {
+  ready(){ return S.mode === 'app' && S.loaded; },
+  user(){ return S.me ? S.me.login : ''; },
+  async load(name){ const f = await GH.getJson(`${dataDir()}/tools/${name}.json`); return f ? (f.data.items || []) : []; },
+  async update(name, fn){
+    const path = `${dataDir()}/tools/${name}.json`;
+    for (let a = 0; a < 4; a++){
+      const f = await GH.getJson(path);
+      const next = fn(f ? (f.data.items || []).slice() : []);
+      try { await GH.putJson(path, {items:next}, f ? f.sha : null, `Update ${name} [${me()}]`); return next; }
+      catch (e){ if (e.status !== 409 && e.status !== 422) throw e; }
+    }
+    throw new Error('Could not save after several tries');
+  }
+};
 function arm(key, fn){
   if (S.armed === key){ S.armed = null; fn(); return; }
   S.armed = key; sched();
